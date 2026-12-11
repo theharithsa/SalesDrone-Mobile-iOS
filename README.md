@@ -1,49 +1,88 @@
-# SalesDrone for iPhone
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="site/media/app-icon-dark.png">
+    <img src="site/media/app-icon.png" width="80" height="80" alt="SalesDrone app icon">
+  </picture>
+</p>
 
-SalesDrone is a native SwiftUI app for managing enquiries, recording calls, and scheduling follow-ups. It uses the existing SalesDrone HTTP API. The included demo stores its fictional workspace on the iPhone and works offline.
+<h1 align="center">SalesDrone for iPhone</h1>
+
+<p align="center">A native SwiftUI companion to <a href="https://github.com/theharithsa/SalesDrone"><strong>SalesDrone</strong></a> for enquiries, calls and follow-ups.</p>
+
+<p align="center">
+  <a href="https://github.com/theharithsa/SalesDrone-Mobile-iOS/actions/workflows/foundation.yml?query=branch%3Amain"><img alt="Foundation checks on main" src="https://github.com/theharithsa/SalesDrone-Mobile-iOS/actions/workflows/foundation.yml/badge.svg?branch=main&amp;event=push"></a>
+  <a href="#compatibility-and-tests"><img alt="iOS deployment target 16.0 and later" src="https://img.shields.io/badge/iOS-16.0%2B-24292f?logo=apple&amp;logoColor=white"></a>
+  <a href="https://developer.apple.com/xcode/swiftui/"><img alt="Built with SwiftUI" src="https://img.shields.io/badge/UI-SwiftUI-9b412c?logo=swift&amp;logoColor=white"></a>
+  <a href="#connect-a-live-workspace"><img alt="Firebase Auth and App Check" src="https://img.shields.io/badge/Firebase-Auth%20%2B%20App%20Check-785313?logo=firebase&amp;logoColor=white"></a>
+  <a href="LICENSE"><img alt="Source license" src="https://img.shields.io/github/license/theharithsa/SalesDrone-Mobile-iOS?label=source%20license&amp;color=345e51"></a>
+</p>
+
+This repository contains the iPhone client. The **[parent SalesDrone repository](https://github.com/theharithsa/SalesDrone)** contains the web workspace and the shared HTTP API. Both clients use the same workspace membership rules and records. [Web product guide](https://theharithsa.github.io/SalesDrone/product.html) · [OpenAPI contract](https://github.com/theharithsa/SalesDrone/blob/main/docs/openapi.json)
+
+## A callback in three screens
+
+Open the next call on **Today**. The **Lead** screen shows who owns the enquiry and what happened in the last conversation. **Log call** records the outcome and lets you schedule a follow-up that appears in **Tasks**.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/ios/release-1.0/app-store/iphone-air-dark/01-today.png">
+    <img src="design/ios/release-1.0/app-store/01-today.png" width="30%" alt="Today showing the next callback, agenda and recent leads">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/ios/release-1.0/app-store/iphone-air-dark/02-lead.png">
+    <img src="design/ios/release-1.0/app-store/02-lead.png" width="30%" alt="Lead detail showing the sales stage, owner and conversation history">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/ios/release-1.0/app-store/iphone-air-dark/03-log-call.png">
+    <img src="design/ios/release-1.0/app-store/03-log-call.png" width="30%" alt="Log call sheet with an outcome, notes and the option to schedule a follow-up">
+  </picture>
+</p>
+
+These screenshots use fictional records from the **1.0 release candidate (build 1)**, captured on iPhone 17 in light mode and iPhone Air in dark mode. [Full-size screenshots](design/ios/release-1.0/app-store) · [11-second walkthrough](site/media/callback.mp4) · [English captions](site/media/callback.vtt)
 
 ## Run in Xcode
 
-Open [SalesDrone.xcodeproj](SalesDrone.xcodeproj), select the **SalesDrone** scheme and an iPhone simulator, and press **Run**. The initial build resolves the checked-in Swift package versions. The app supports iOS 16.0 and later. iOS 26 and later use the system Liquid Glass tab bar. Earlier versions use native tab navigation with the search field on the Search tab. Choose **Try demo** to open Today, tap the next call, then log a call and schedule a follow-up. Open Tasks to see the saved reminder. Account settings contains the appearance, accent, Book mode and time zone preferences.
+1. Clone the repository and open [SalesDrone.xcodeproj](SalesDrone.xcodeproj) in Xcode.
+2. Select the **SalesDrone** scheme and an installed iPhone simulator. Allow Swift Package Manager to resolve the dependencies, then choose **Product → Run**.
+3. Choose **Try demo** on the sign-in screen. Log a call, schedule a follow-up and reopen the app to find it in **Tasks**.
 
-## Test on iPhone 15 and 16
+The demo keeps its fictional workspace on the phone and works offline after the initial build. You can try it without a Google account or Firebase configuration. In **Account settings → Appearance & time**, choose System, Light or Dark.
 
-The [tested device matrix](docs/testing.md#iphone-compatibility) includes the base, Plus, Pro and Pro Max models in both families and the iPhone 16e. In Xcode, open **Settings → Components** to install an iOS simulator runtime. In Device Hub, add an iPhone simulator for that runtime, choose it in the SalesDrone scheme, and select **Product → Test**. The demo and automated tests run without a Firebase configuration file.
+## Connect a live workspace
 
-| Model | Earliest compatible iOS |
+Live sign-in uses Firebase Authentication and App Check. The app calls the SalesDrone API, which checks membership and permissions before returning workspace data.
+
+1. A project maintainer can download the registered iOS configuration for `com.salesdrone.app` from the [SalesDrone Firebase project](https://console.firebase.google.com/project/sales-drone-avinya/settings/general/ios:com.salesdrone.app). Save it as `SalesDrone/GoogleService-Info.plist`. Git ignores this file.
+2. For a physical iPhone, select the matching Apple team in **Signing & Capabilities** and configure App Attest for the Firebase registration. A Debug simulator connecting to the live API uses a privately registered App Check debug token. [App Attest setup](https://firebase.google.com/docs/app-check/ios/app-attest-provider)
+3. Run the app and choose **Continue with Google** using an approved workspace account. [Firebase Apple setup](https://firebase.google.com/docs/ios/setup) · [Google sign-in setup](https://firebase.google.com/docs/auth/ios/google-signin)
+
+## Compatibility and tests
+
+The deployment target is **iOS 16.0**. On iOS 16 through 18, SalesDrone uses the classic system tab bar. On **iOS 26 and later**, the system draws Liquid Glass. The release candidate gives all five tabs icon-only controls with spoken names. On **iOS 27**, the tab bar follows **Settings → Appearance → Liquid Glass**. [Glass at 0% and 100% on iPhone Air](design/ios/release-1.0/glass-appearance.png)
+
+| Release-candidate check | Verified coverage |
 | --- | --- |
-| iPhone 15, 15 Plus, 15 Pro, 15 Pro Max | 17.0 |
-| iPhone 16, 16 Plus, 16 Pro, 16 Pro Max | 18.0 |
-| iPhone 16e | 18.3 |
+| Device matrix | 19 simulator and OS combinations across iOS 17.5, 18.6, 26.0 and 27.2 |
+| Full suite | 30 tests passed on each of iPhone 15 Pro, 15 Pro Max, 16, 17, Air and closed Duo |
+| Navigation | Today, Leads, Tasks, Workspace and Search, including both displays on Duo |
+| Release status | Unsigned device archive built with Xcode 27.2. Execution on iOS 16 and signed physical-device App Attest validation are pending. |
 
-For a physical iPhone, connect and trust it on the Mac, enable Developer Mode, select the device in the SalesDrone scheme, and choose your Apple team in **Signing & Capabilities**. Press **Run** to install the app. Live sign-in on the phone also requires the App Attest configuration below.
-
-To exercise iOS 16 itself, use an iPhone 14 or another iOS 16-capable model with a compatible Xcode and runtime. Xcode 27.2 can build the iOS 16 target and runs simulators starting at iOS 17. [Apple’s Xcode compatibility table](https://developer.apple.com/xcode/system-requirements/)
-
-## Connect a Firebase account
-
-Firebase project `sales-drone-avinya` contains **SalesDrone for iPhone**, registered as `com.salesdrone.app`. Google sign-in is enabled. The live build uses Firebase Authentication and App Check to read and write workspace data through the existing versioned API.
-
-1. On a fresh checkout, download the plist from [the iOS app’s Firebase settings](https://console.firebase.google.com/project/sales-drone-avinya/settings/general/ios:com.salesdrone.app) to `SalesDrone/GoogleService-Info.plist`. Git ignores the local copy. The target declares the registered Google callback scheme in `Config/Info.plist`. At launch, the app verifies the configuration matches its bundle identifier and callback scheme.
-2. For a physical device, register App Attest for the iOS app and select the matching Apple development team and provisioning profile in Xcode. The Debug simulator uses Firebase’s debug provider and requires a privately registered debug token for live requests.
-3. Run the app and choose **Continue with Google** using an approved member account. The API checks the Firebase ID token and App Check token. A successful membership lookup opens the live workspace.
-
-See the [Firebase Apple setup](https://firebase.google.com/docs/ios/setup), [Google sign-in setup](https://firebase.google.com/docs/auth/ios/google-signin) and [App Attest setup](https://firebase.google.com/docs/app-check/ios/app-attest-provider).
-
-## Test
-
-Use **Product → Test** in Xcode. From the project directory, the equivalent command is:
+To run the suite from a checkout, choose **Product → Test**. The UI tests use an isolated demo and the API tests use fixtures. This command runs the suite on an installed iPhone 17 simulator.
 
 ```sh
-xcodebuild -project SalesDrone.xcodeproj -scheme SalesDrone \
-  -destination 'platform=iOS Simulator,name=iPhone 17' \
-  -parallel-testing-enabled NO test
+xcodebuild test -project SalesDrone.xcodeproj -scheme SalesDrone \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+  -parallel-testing-enabled NO
 ```
 
-The UI tests launch an isolated demo. Integration tests exercise token handling, authorization and HTTP responses with local fixtures. Run `sh scripts/check.sh` with Python 3.11 or later for the repository checks. [Service handoff](skills/service-salesdrone-ios/continuation.md) · [Observability plan](docs/observability.md)
+The **Foundation checks** badge tracks repository CI on `main`. Run those checks locally with `sh scripts/check.sh` and Python 3.11 or later. [Repository test guide](docs/testing.md)
 
-## Design and delivery
+## Release and design notes
+
+The public `main` branch includes the demo and live workspace. The revised app icon, icon-only tabs and mobile monitoring are part of the locally tested 1.0 candidate. Its optional **Usage privacy** setting starts off. When a member enables it, Dynatrace Mobile RUM tags their session with their signed-in email. Each mobile API response event includes a `trace_id` that can be matched to a captured backend OpenTelemetry trace.
+
+[App icon appearances](design/ios/release-1.0/icon-appearances.jpg) · [Screen design review (PDF)](design/ios/SalesDrone-iOS-design-review.pdf) · [Full motion review (MP4)](design/ios/SalesDrone-iOS-motion-review.mp4)
+
+[Build plan](IOS-PLAN.md) · [Service handoff](skills/service-salesdrone-ios/continuation.md) · [Project skills](skills/README.md) · [Template provenance](project.json)
 
 Template version: **1.18.0**
-
-[Approved screens](design/ios/SalesDrone-iOS-design-review.pdf) · [Motion walkthrough](design/ios/SalesDrone-iOS-motion-review.mp4) · [iOS plan](IOS-PLAN.md) · [Agent instructions](AGENTS.md) · [Local skills](skills/catalog.json) · [Template provenance](project.json)
