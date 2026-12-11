@@ -1,0 +1,597 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		097381629F0A92600A449134 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A5F0D03883008FF113C55130 /* GoogleSignIn */; };
+		5ABFF5980851905139F4FACD /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5305A07A21A2D43F02324703 /* FirebaseCore */; };
+		90409310405F937AB96536EC /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 603313338C89AC493269FB4D /* ZIPFoundation */; };
+		96C7C181F432AA39A2A9E27E /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 6B2AC71C2CC4E34F5E31D115 /* FirebaseAuth */; };
+		C2B009278E32684C698B2C61 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 106BC96BADF8882DE1EED3D2 /* FirebaseAppCheck */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		72D182001EAF460E44BE70D8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A2C37EF125A7E9061C28E18E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4EE8199F520480D8FC445B42;
+			remoteInfo = SalesDrone;
+		};
+		84E6E0C40FF87145FC9DF451 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A2C37EF125A7E9061C28E18E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4EE8199F520480D8FC445B42;
+			remoteInfo = SalesDrone;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		23734B05892F08F7F82836B3 /* SalesDroneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SalesDroneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		67E52E534AF1674E8D43F503 /* SalesDrone.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SalesDrone.entitlements; sourceTree = "<group>"; };
+		7B594B6DB375E1BF3F23CDD6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D2D7B254EBAC907363C488F0 /* SalesDroneUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SalesDroneUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D56005B7607B48D0032BE2C6 /* SalesDrone.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SalesDrone.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		2858C5DD3CE9F0A332BC99C4 /* SalesDroneTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SalesDroneTests;
+			sourceTree = "<group>";
+		};
+		CBFA88AA30ED1DF8B418FC8D /* SalesDrone */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SalesDrone;
+			sourceTree = "<group>";
+		};
+		E9753F81A96CC09E7E8B62A5 /* SalesDroneUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SalesDroneUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		58D11850B899E214DF2EC507 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E8D81AC54991E84ED397755 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B37374EA3318CC2C340FE193 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				96C7C181F432AA39A2A9E27E /* FirebaseAuth in Frameworks */,
+				5ABFF5980851905139F4FACD /* FirebaseCore in Frameworks */,
+				C2B009278E32684C698B2C61 /* FirebaseAppCheck in Frameworks */,
+				097381629F0A92600A449134 /* GoogleSignIn in Frameworks */,
+				90409310405F937AB96536EC /* ZIPFoundation in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		179F2225059AAC9EC2BB31FD = {
+			isa = PBXGroup;
+			children = (
+				CBFA88AA30ED1DF8B418FC8D /* SalesDrone */,
+				2858C5DD3CE9F0A332BC99C4 /* SalesDroneTests */,
+				E9753F81A96CC09E7E8B62A5 /* SalesDroneUITests */,
+				8851142DA56FD885CE668A16 /* Config */,
+				FE0A091FDBFB3E9C31B7A1BD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		8851142DA56FD885CE668A16 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				7B594B6DB375E1BF3F23CDD6 /* Info.plist */,
+				67E52E534AF1674E8D43F503 /* SalesDrone.entitlements */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		FE0A091FDBFB3E9C31B7A1BD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D56005B7607B48D0032BE2C6 /* SalesDrone.app */,
+				23734B05892F08F7F82836B3 /* SalesDroneTests.xctest */,
+				D2D7B254EBAC907363C488F0 /* SalesDroneUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0CCB0839BF6D4D3A7AFC8971 /* SalesDroneUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BA4428CF63DAC7E69532CB9A /* Build configuration list for PBXNativeTarget "SalesDroneUITests" */;
+			buildPhases = (
+				45BCC0BE478C20E1683A145A /* Sources */,
+				58D11850B899E214DF2EC507 /* Frameworks */,
+				F72FD8E04793088206795CC3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6DACFDBCD06FC13B761EFDA9 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				E9753F81A96CC09E7E8B62A5 /* SalesDroneUITests */,
+			);
+			name = SalesDroneUITests;
+			packageProductDependencies = (
+			);
+			productName = SalesDroneUITests;
+			productReference = D2D7B254EBAC907363C488F0 /* SalesDroneUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		4EE8199F520480D8FC445B42 /* SalesDrone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0CC1CD2D47848143262705F8 /* Build configuration list for PBXNativeTarget "SalesDrone" */;
+			buildPhases = (
+				49291959983FAF891C25F6EB /* Sources */,
+				B37374EA3318CC2C340FE193 /* Frameworks */,
+				B64191B18FBC2340DDECB41B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CBFA88AA30ED1DF8B418FC8D /* SalesDrone */,
+			);
+			name = SalesDrone;
+			packageProductDependencies = (
+				6B2AC71C2CC4E34F5E31D115 /* FirebaseAuth */,
+				5305A07A21A2D43F02324703 /* FirebaseCore */,
+				106BC96BADF8882DE1EED3D2 /* FirebaseAppCheck */,
+				A5F0D03883008FF113C55130 /* GoogleSignIn */,
+				603313338C89AC493269FB4D /* ZIPFoundation */,
+			);
+			productName = SalesDrone;
+			productReference = D56005B7607B48D0032BE2C6 /* SalesDrone.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E33C1C6068B10D2F5698D2D8 /* SalesDroneTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A8A13F70818BF3A2F0F61741 /* Build configuration list for PBXNativeTarget "SalesDroneTests" */;
+			buildPhases = (
+				0640FDC4BF139FC265AB27C4 /* Sources */,
+				5E8D81AC54991E84ED397755 /* Frameworks */,
+				F14FEC68E7B05594D298246B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				32CC7364B17C210C2FF9F2D8 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				2858C5DD3CE9F0A332BC99C4 /* SalesDroneTests */,
+			);
+			name = SalesDroneTests;
+			packageProductDependencies = (
+			);
+			productName = SalesDroneTests;
+			productReference = 23734B05892F08F7F82836B3 /* SalesDroneTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A2C37EF125A7E9061C28E18E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = EA4CB304C2116E38EA8A7F98 /* Build configuration list for PBXProject "SalesDrone" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 179F2225059AAC9EC2BB31FD;
+			packageReferences = (
+				AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				B435B891A10E56322DE87A27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				2813C5FE7D7CD5012D308F53 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = FE0A091FDBFB3E9C31B7A1BD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4EE8199F520480D8FC445B42 /* SalesDrone */,
+				E33C1C6068B10D2F5698D2D8 /* SalesDroneTests */,
+				0CCB0839BF6D4D3A7AFC8971 /* SalesDroneUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B64191B18FBC2340DDECB41B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F14FEC68E7B05594D298246B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F72FD8E04793088206795CC3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0640FDC4BF139FC265AB27C4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		45BCC0BE478C20E1683A145A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		49291959983FAF891C25F6EB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		32CC7364B17C210C2FF9F2D8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4EE8199F520480D8FC445B42 /* SalesDrone */;
+			targetProxy = 84E6E0C40FF87145FC9DF451 /* PBXContainerItemProxy */;
+		};
+		6DACFDBCD06FC13B761EFDA9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4EE8199F520480D8FC445B42 /* SalesDrone */;
+			targetProxy = 72D182001EAF460E44BE70D8 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		06843137F8EE843C929962AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/SalesDrone.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.salesdrone.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		13BB8A5B101FB7019F729535 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.salesdrone.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SalesDrone.app/SalesDrone";
+			};
+			name = Release;
+		};
+		24B7DFA423B1C8A2130AE03E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		40609A412964FFB79DAE9C3A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		5CCB7E1E8C70409C723CCFF3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.salesdrone.app.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SalesDrone.app/SalesDrone";
+			};
+			name = Debug;
+		};
+		7D7F2B6C82BDAAEC40DC26EE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/SalesDrone.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.salesdrone.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		9173B2FAE07D0FD4E647D188 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.salesdrone.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = SalesDrone;
+			};
+			name = Debug;
+		};
+		A3858B2A8886C5F1CE562FC3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.salesdrone.app.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = SalesDrone;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0CC1CD2D47848143262705F8 /* Build configuration list for PBXNativeTarget "SalesDrone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				06843137F8EE843C929962AD /* Debug */,
+				7D7F2B6C82BDAAEC40DC26EE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A8A13F70818BF3A2F0F61741 /* Build configuration list for PBXNativeTarget "SalesDroneTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5CCB7E1E8C70409C723CCFF3 /* Debug */,
+				13BB8A5B101FB7019F729535 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BA4428CF63DAC7E69532CB9A /* Build configuration list for PBXNativeTarget "SalesDroneUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9173B2FAE07D0FD4E647D188 /* Debug */,
+				A3858B2A8886C5F1CE562FC3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EA4CB304C2116E38EA8A7F98 /* Build configuration list for PBXProject "SalesDrone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				40609A412964FFB79DAE9C3A /* Debug */,
+				24B7DFA423B1C8A2130AE03E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		2813C5FE7D7CD5012D308F53 /* XCRemoteSwiftPackageReference "ZIPFoundation" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/weichsel/ZIPFoundation.git";
+			requirement = {
+				kind = exactVersion;
+				version = 0.9.21;
+			};
+		};
+		AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 13.3.0;
+			};
+		};
+		B435B891A10E56322DE87A27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
+			requirement = {
+				kind = exactVersion;
+				version = 10.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		106BC96BADF8882DE1EED3D2 /* FirebaseAppCheck */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAppCheck;
+		};
+		5305A07A21A2D43F02324703 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		603313338C89AC493269FB4D /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2813C5FE7D7CD5012D308F53 /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+		6B2AC71C2CC4E34F5E31D115 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		A5F0D03883008FF113C55130 /* GoogleSignIn */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B435B891A10E56322DE87A27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */;
+			productName = GoogleSignIn;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A2C37EF125A7E9061C28E18E /* Project object */;
+}

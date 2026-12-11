@@ -1,0 +1,166 @@
+{
+  "$schema": "../schemas/evidence.schema.json",
+  "schemaVersion": 1,
+  "application": "SalesDrone Mobile iOS",
+  "revision": null,
+  "release": null,
+  "checks": [
+    {
+      "id": "local-foundation",
+      "status": "passed",
+      "revision": null,
+      "command": "sh scripts/check.sh",
+      "observedAt": "2026-12-11T13:16:18+00:00",
+      "environment": "Local macOS, Python 3.12 and Git, uncommitted workspace",
+      "artifact": null
+    },
+    {
+      "id": "pilot-xctest",
+      "status": "passed",
+      "revision": null,
+      "command": "xcodebuild test -project SalesDrone.xcodeproj -scheme SalesDrone -destination \"platform=iOS Simulator,id=C73508CB-2F25-448C-B78D-27A209CFA901\" -parallel-testing-enabled NO",
+      "observedAt": "2026-12-11T16:59:25.920+00:00",
+      "environment": "Xcode 27.2, iPhone 17 simulator, iOS 27.2, uncommitted workspace. SalesDrone scheme using isolated demo records and URLSession fixtures. 17 passed, 0 failed.",
+      "artifact": "/private/tmp/salesdrone-implementation/PilotVerification.xcresult",
+      "durationMs": 125021
+    },
+    {
+      "id": "compact-first-settings-and-callback",
+      "status": "failed",
+      "revision": null,
+      "command": "xcodebuild test -project Motion.xcodeproj -scheme Motion -destination \"platform=iOS Simulator,id=37650AE9-0B0C-47C8-AB7C-F5366F6BFF26\" -parallel-testing-enabled NO",
+      "observedAt": "2026-12-11T16:57:47.728+00:00",
+      "environment": "Xcode 27.2, iPhone 17e simulator, iOS 27.2, uncommitted workspace. Local compact harness. Callback passed. The Settings tap left Reduce Transparency disabled. 1 passed, 1 failed.",
+      "artifact": "/private/tmp/salesdrone-compact-check/Results.xcresult",
+      "durationMs": 54388
+    },
+    {
+      "id": "compact-reduce-transparency",
+      "status": "passed",
+      "revision": null,
+      "command": "xcodebuild test -scheme Motion -only-testing:MotionUITests/MotionTests/testAConfigureTransparency",
+      "observedAt": "2026-12-11T16:58:42.502+00:00",
+      "environment": "Xcode 27.2, iPhone 17e simulator, iOS 27.2, uncommitted workspace. Local compact harness enabled and read back the switch in Settings. 1 passed, 0 failed.",
+      "artifact": "/private/tmp/salesdrone-compact-check/Transparency.xcresult",
+      "durationMs": 20936
+    },
+    {
+      "id": "compact-overlapping-callback-runner",
+      "status": "failed",
+      "revision": null,
+      "command": "xcodebuild test-without-building -scheme Motion -only-testing:MotionUITests/MotionTests/testBAccessibleCallback -only-testing:MotionUITests/MotionTests/testCHitRegionsAndLabels",
+      "observedAt": "2026-12-11T17:00:41.600+00:00",
+      "environment": "Xcode 27.2, iPhone 17e simulator, iOS 27.2, uncommitted workspace. Overlapping compact runners terminated the callback test. 1 passed, 1 failed.",
+      "artifact": "/private/tmp/salesdrone-compact-check/Final.xcresult",
+      "durationMs": 40044
+    },
+    {
+      "id": "compact-overlapping-search-runner",
+      "status": "failed",
+      "revision": null,
+      "command": "xcodebuild test -scheme Motion -only-testing:MotionUITests/MotionTests/testDNativeSearchField",
+      "observedAt": "2026-12-11T17:00:28.285+00:00",
+      "environment": "Xcode 27.2, iPhone 17e simulator, iOS 27.2, uncommitted workspace. The competing search runner terminated before connecting. 0 passed, 1 failed.",
+      "artifact": "/private/tmp/salesdrone-compact-check/Search.xcresult",
+      "durationMs": 14298
+    },
+    {
+      "id": "compact-current-product",
+      "status": "passed",
+      "revision": null,
+      "command": "xcodebuild test-without-building -scheme Motion -only-testing:MotionUITests/MotionTests/testBAccessibleCallback -only-testing:MotionUITests/MotionTests/testCHitRegionsAndLabels -only-testing:MotionUITests/MotionTests/testDNativeSearchField",
+      "observedAt": "2026-12-11T17:02:49.529+00:00",
+      "environment": "Xcode 27.2, iPhone 17e simulator, iOS 27.2, uncommitted workspace. Local compact harness, com.salesdrone.app, Dark, Accessibility Large, Reduce Transparency enabled. The three checks ran serially. 3 passed, 0 failed.",
+      "artifact": "/private/tmp/salesdrone-compact-check/CurrentProduct.xcresult",
+      "durationMs": 49273
+    },
+    {
+      "id": "foundation-activation-first",
+      "status": "failed",
+      "revision": null,
+      "command": "PYTHON=\"$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3\" sh scripts/check.sh",
+      "observedAt": "2026-12-11T17:16:44+00:00",
+      "environment": "Local macOS, bundled Python 3.12 and Git. The foundation checker reported missing README template provenance and an unset active service owner.",
+      "artifact": "/private/tmp/salesdrone-implementation/foundation-simulator-initial.log"
+    },
+    {
+      "id": "foundation-activation-fixtures",
+      "status": "failed",
+      "revision": null,
+      "command": "PYTHON=\"$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3\" sh scripts/check.sh",
+      "observedAt": "2026-12-11T17:19:25+00:00",
+      "environment": "Local macOS, bundled Python 3.12 and Git. The repository passed structural, link and documentation checks. Eight temporary test fixtures omitted active native source paths. The remaining 44 tests passed.",
+      "artifact": "/private/tmp/salesdrone-implementation/foundation-simulator-fixtures.log"
+    },
+    {
+      "id": "foundation-active-service-paths",
+      "status": "passed",
+      "revision": null,
+      "command": "PYTHON=\"$HOME/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3\" sh scripts/check.sh",
+      "observedAt": "2026-12-11T17:24:25+00:00",
+      "environment": "Local macOS, bundled Python 3.12 and Git. Foundation structure, Markdown links and the public documentation build passed. The shared fixture mirrors active service path types using empty files. All 52 tests passed. Documentation impact is evaluated on pull requests.",
+      "artifact": "/private/tmp/salesdrone-implementation/foundation-with-native-fixtures.log"
+    },
+    {
+      "id": "registered-firebase-packaging",
+      "status": "passed",
+      "revision": null,
+      "command": "xcodebuild build (Debug simulator and unsigned Release device); inspect both built app bundles",
+      "observedAt": "2026-12-11T17:26:56+00:00",
+      "environment": "Xcode 27.2 on macOS. Both products contain the registered Apple app configuration and matching Google sign-in callback scheme. The deployed member endpoint returned HTTP 401 UNAUTHENTICATED without credentials.",
+      "artifact": "qa/local/firebase-packaging.json"
+    },
+    {
+      "id": "configured-pilot-xctest",
+      "status": "passed",
+      "revision": null,
+      "command": "xcodebuild test -project SalesDrone.xcodeproj -scheme SalesDrone -destination \"platform=iOS Simulator,name=iPhone 17\" -parallel-testing-enabled NO",
+      "observedAt": "2026-12-11T17:26:50.572+00:00",
+      "environment": "Xcode 27.2, iPhone 17 simulator, iOS 27.2, registered com.salesdrone.app bundle. 22 passed, 0 failures, 0 skips. Tests use isolated data.",
+      "artifact": "qa/local/configured-tests-summary.json",
+      "durationMs": 232288
+    },
+    {
+      "id": "pilot-debug-attestation-exchange",
+      "status": "passed",
+      "revision": null,
+      "command": "Run the Firebase exchangeDebugToken request from the Pilot simulator using its temporary registration (limited-use proof).",
+      "observedAt": "2026-12-11T17:30:27+00:00",
+      "environment": "iPhone 17, iOS 27.2, existing SalesDrone Firebase project. Firebase returned HTTP 200 and issued an App Check proof. No CRM data was requested by this diagnostic.",
+      "artifact": null
+    },
+    {
+      "id": "live-google-member",
+      "status": "passed",
+      "revision": null,
+      "command": "Sign in from the installed iOS app with Google, then inspect the native workspace and session mode on the Pilot simulator.",
+      "observedAt": "2026-12-11T17:36:31+00:00",
+      "environment": "Firebase Authentication, App Check and deployed SalesDrone API. After the user authenticated, SalesDrone opened the live workspace with demo mode inactive. No CRM records were edited for this check.",
+      "artifact": null
+    },
+    {
+      "id": "pilot-app-check-registration-removed",
+      "status": "passed",
+      "revision": null,
+      "command": "Delete the temporary SalesDrone Pilot debug token from the registered iOS app and verify its App Check token list.",
+      "observedAt": "2026-12-11T17:36:31+00:00",
+      "environment": "Firebase console showed Debug token deleted and No tokens registered for SalesDrone for iPhone.",
+      "artifact": null
+    }
+  ],
+  "limits": [
+    "Local Xcode receipts point to the development Mac’s temporary test bundles. The workspace has no checked commit or release.",
+    "The compact simulator audit flagged possible clipping of the native Search placeholder on Today. The active field displayed the full Northline query and returned Anika Rao. Complete VoiceOver traversal and physical-device performance still need verification.",
+    "Automated writes ran against isolated data. Live Google member sign-in and a debug App Check exchange passed on the simulator. Signed-device App Attest, TestFlight distribution and native Dynatrace ingestion are pending."
+  ],
+  "lifecycle": {
+    "issueUrl": null,
+    "pullRequestUrl": null,
+    "checkedHeadSha": null,
+    "mergeSha": null,
+    "issueResolution": null,
+    "deploymentId": null,
+    "artifactDigest": null,
+    "sdlcEvidence": []
+  }
+}

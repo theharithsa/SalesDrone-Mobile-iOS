@@ -1,0 +1,203 @@
+import SwiftUI
+
+struct WorkspaceHome: View {
+    @EnvironmentObject private var session: AppSession
+
+    var body: some View {
+        List {
+            HStack(spacing: 14) {
+                Text(initials).font(.headline)
+                    .frame(width: 46, height: 46)
+                    .background(.quaternary, in: Circle())
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.displayName).font(.headline)
+                    Text(session.isAdmin ? "Workspace administrator" : "Workspace member")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            }.padding(.vertical, 6)
+            Section("Insights") {
+                link("Workspace insights", "chart.bar", .insights)
+                link("Lead Assistant", "text.bubble", .assistant)
+                link("Lead hygiene", "checklist", .hygiene)
+                link("Team", "person.2", .team)
+            }
+            Section("Manage") {
+                link("Imports", "tray.and.arrow.down", .imports)
+                link("Lead reports", "doc.text", .report)
+                link("Archives", "archivebox", .archives)
+                link("Workspace settings", "gearshape", .admin)
+            }
+            Section {
+                NavigationLink(value: AppRoute.settings) { Label("Account settings", systemImage: "person.crop.circle") }
+            }
+        }.listStyle(.plain).headerProminence(.increased).navigationTitle("Workspace")
+    }
+
+    private var initials: String {
+        session.displayName.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
+    }
+
+    @ViewBuilder private func link(_ title: String, _ symbol: String, _ route: AppRoute) -> some View {
+        if workspaceAccess(route, session) {
+            NavigationLink(value: route) { Label(title, systemImage: symbol).padding(.vertical, 5) }
+        }
+    }
+}
+
+@MainActor private func workspaceAccess(_ route: AppRoute, _ session: AppSession) -> Bool {
+    guard session.mode != .signedOut else { return false }
+    switch route {
+    case .assistant: return session.can("assistant:query")
+    case .hygiene: return session.can("hygiene:read")
+    case .team, .admin: return session.isAdmin
+    case .report: return session.canExport
+    case .imports: return session.can("imports:read")
+    case .archives, .insights: return session.can("leads:read")
+    default: return false
+    }
+}
+
+struct WorkspaceDestination: View {
+    let route: AppRoute
+    @EnvironmentObject private var session: AppSession
+
+    var body: some View {
+        if workspaceAccess(route, session) {
+            switch route {
+            case .insights: WorkspaceInsights()
+            case .assistant: WorkspaceAssistant()
+            case .hygiene: WorkspaceHygiene()
+            case .team: WorkspaceTeam()
+            case .imports: WorkspaceImports()
+            case .report: WorkspaceReport()
+            case .archives: WorkspaceArchives()
+            case .admin: WorkspaceAdministration()
+            default: unavailable
+            }
+        } else { unavailable }
+    }
+
+    private var unavailable: some View {
+        UnavailableStateView("Access unavailable", systemImage: "lock", description: Text("This workspace feature requires permission from your administrator."))
+    }
+}
+
+struct WorkspacePage<Item: Decodable>: Decodable {
+    let items: [Item]
+    let nextCursor: String?
+}
+
+enum WorkspaceIssue: LocalizedError {
+    case offline, message(String)
+    var errorDescription: String? {
+        switch self {
+        case .offline: return "Your workspace connection is unavailable. Sign in again to reconnect."
+        case .message(let text): return text
+        }
+    }
+}
+
+func workspaceDate(_ value: String?) -> Date? {
+    guard let value else { return nil }
+    return (try? Date(value, strategy: .iso8601.time(includingFractionalSeconds: true))) ?? (try? Date(value, strategy: .iso8601))
+}
+
+struct WorkspaceLoad<Value, Content: View>: View {
+    var revision = 0
+    let load: () async throws -> Value
+    @ViewBuilder let content: (Value) -> Content
+    @State private var value: Value?
+    @State private var error: String?
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if let error {
+                UnavailableStateView {
+                    Label("Couldn’t load workspace data", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Try again") { attempt += 1 }
+                }
+            } else if let value { content(value) }
+            else { ProgressView("Loading…") }
+        }
+        .task(id: [revision, attempt]) { await refresh() }
+        .refreshable { await refresh() }
+    }
+
+    @MainActor private func refresh() async {
+        do {
+            let fresh = try await load()
+            try Task.checkCancellation()
+            value = fresh
+            error = nil
+        } catch is CancellationError {} catch {
+            if !Task.isCancelled { value = nil; self.error = error.localizedDescription }
+        }
+    }
+}
+
+struct WorkspacePages<Item: Decodable & Identifiable, Row: View>: View {
+    let path: String
+    var revision = 0
+    var empty = "No records"
+    @ViewBuilder let row: (Item) -> Row
+    @EnvironmentObject private var session: AppSession
+    @State private var items: [Item] = []
+    @State private var cursor: String?
+    @State private var loading = true
+    @State private var error: String?
+    @State private var generation = UUID()
+
+    var body: some View {
+        Group {
+            ForEach(items, content: row)
+            if let error {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Try again") { Task { await fetch(cursor) } }
+                }
+            } else if loading {
+                ProgressView("Loading…")
+            } else if let cursor {
+                Button("Load more") { Task { await fetch(cursor) } }
+            } else if items.isEmpty {
+                Text(empty).foregroundStyle(.secondary)
+            }
+        }
+        .task(id: revision) {
+            generation = UUID()
+            items = []
+            cursor = nil
+            loading = true
+            await fetch(nil)
+        }
+    }
+
+    @MainActor private func fetch(_ next: String?) async {
+        guard let api = session.api else { error = WorkspaceIssue.offline.localizedDescription; loading = false; return }
+        let token = generation
+        loading = true
+        error = nil
+        do {
+            var q = [URLQueryItem(name: "limit", value: "30")]
+            if let next { q.append(URLQueryItem(name: "cursor", value: next)) }
+            let page: WorkspacePage<Item> = try await api.request(path, query: q)
+            guard generation == token, !Task.isCancelled else { return }
+            let known = Set(next == nil ? [] : items.map(\.id))
+            items = (next == nil ? [] : items) + page.items.filter { !known.contains($0.id) }
+            cursor = page.nextCursor
+        } catch {
+            guard generation == token, !Task.isCancelled else { return }
+            // A changed access policy invalidates records already loaded on preceding pages.
+            if let failure = error as? APIError, [401, 403, 404, 409].contains(failure.status) {
+                items = []
+                cursor = nil
+            }
+            self.error = error.localizedDescription
+        }
+        loading = false
+    }
+}

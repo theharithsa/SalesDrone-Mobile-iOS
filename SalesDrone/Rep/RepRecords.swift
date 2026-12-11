@@ -1,0 +1,242 @@
+import Foundation
+
+struct RepLead: Identifiable, Codable, Equatable {
+    var id: String
+    var name: String
+    var company = ""
+    var stage = "New"
+    var phone = ""
+    var email = ""
+    var source = ""
+    var version = 1
+    var assignedToUid: String?
+    var doNotContact = false
+    var needsReview = false
+    var archived = false
+    var archivedAt: String?
+    var initials: String { String(displayName.split(separator: " ").prefix(2).compactMap(\.first)).uppercased() }
+    var displayName: String { [name, company, phone].first { !$0.isEmpty } ?? "Unnamed lead" }
+    var canContact: Bool { !doNotContact && !needsReview }
+}
+
+extension RepLead {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        id = try fields.decode(String.self, forKey: .id)
+        archived = try fields.decodeIfPresent(Bool.self, forKey: .archived) ?? false
+        archivedAt = try fields.decodeIfPresent(String.self, forKey: .archivedAt)
+        name = try fields.decode(String.self, forKey: .name)
+        company = try fields.decodeIfPresent(String.self, forKey: .company) ?? ""
+        stage = try fields.decode(String.self, forKey: .stage)
+        version = try fields.decode(Int.self, forKey: .version)
+        phone = try fields.decodeIfPresent(String.self, forKey: .phone) ?? ""
+        email = try fields.decodeIfPresent(String.self, forKey: .email) ?? ""
+        source = try fields.decodeIfPresent(String.self, forKey: .source) ?? ""
+        assignedToUid = try fields.decodeIfPresent(String.self, forKey: .assignedToUid)
+        doNotContact = try fields.decodeIfPresent(Bool.self, forKey: .doNotContact) ?? false
+        needsReview = try fields.decodeIfPresent(Bool.self, forKey: .needsReview) ?? false
+    }
+}
+
+/// Only changed fields are sent so server-controlled restrictions and custom fields survive edits.
+struct RepLeadPatch: Encodable {
+    let expectedVersion: Int
+    let name, company, phone, email, source, stage: String?
+
+    init(original: RepLead, edited: RepLead) {
+        expectedVersion = original.version
+        func difference(_ before: String, _ after: String) -> String? {
+            guard before != after else { return nil }
+            let trimmed = after.trimmingCharacters(in: .whitespacesAndNewlines)
+            return before == trimmed ? nil : trimmed
+        }
+        name = difference(original.name, edited.name)
+        company = difference(original.company, edited.company)
+        phone = difference(original.phone, edited.phone)
+        email = original.email == edited.email ? nil : difference(original.email, edited.email.lowercased())
+        source = difference(original.source, edited.source)
+        stage = difference(original.stage, edited.stage)
+    }
+
+    var hasChanges: Bool { [name, company, phone, email, source, stage].contains { $0 != nil } }
+
+    func applying(to lead: RepLead) -> RepLead {
+        var result = lead
+        result.name = name ?? lead.name
+        result.company = company ?? lead.company
+        result.phone = phone ?? lead.phone
+        result.email = email ?? lead.email
+        result.source = source ?? lead.source
+        result.stage = stage ?? lead.stage
+        return result
+    }
+}
+
+struct RepActivity: Identifiable, Codable {
+    var id: String
+    var leadId: String
+    var type: String
+    var notes: String
+    var createdAt: Date
+    var outcome: String?
+    var disposition: String?
+    var actorUid: String?
+}
+
+struct RepTask: Identifiable, Codable {
+    var id: String
+    var title: String
+    var dueAt: Date
+    var leadId: String?
+    var state = "Pending"
+    var kind = "outreach"
+    var version = 1
+    var canManage: Bool?
+    var canEditOwn: Bool?
+    var latestComment: String?
+    var lead: LeadSummary?
+    struct LeadSummary: Codable { let id: String; let name: String; let company: String? }
+    var mayComplete: Bool { canManage == true || canEditOwn == true }
+}
+
+struct RepFile: Identifiable, Codable {
+    let id: String
+    let name: String
+    let size: Int
+    let state: String
+    let createdAt: Date
+}
+
+struct RepJourney: Decodable {
+    struct Change: Identifiable, Codable {
+        let id: String
+        let from: String?
+        let to: String
+        let createdAt: Date
+    }
+    let items: [Change]
+    let currentStage: String
+    let historyComplete: Bool
+    let nextCursor: String?
+}
+
+struct RepPage<Element: Decodable>: Decodable { let items: [Element]; let nextCursor: String? }
+
+struct RepEnquiryDraft: Equatable {
+    var name = ""
+    var company = ""
+    var phone = ""
+    var email = ""
+    var source = "Referral"
+    var enquiryDate = Date.now
+    var notes = ""
+    var countryCode = "+91"
+    var timezone = TimeZone.current.identifier
+    var customFields: [String: RepFieldValue] = [:]
+}
+
+struct RepReminderDraft: Encodable, Equatable {
+    var title = ""
+    var dueAt = Date.now.addingTimeInterval(3600)
+    var timezone = TimeZone.current.identifier
+    var kind = "outreach"
+    var leadId: String?
+}
+
+struct RepActivityDraft: Encodable, Equatable {
+    var type = "call"
+    var outcome: String?
+    var disposition: String?
+    var notes = ""
+    var durationSeconds: Int?
+    var stage: String?
+    var followUp: RepReminderDraft?
+    var expectedVersion: Int
+}
+
+struct RepSavedCall: Decodable { let lead: RepLead; let activity: RepActivity }
+enum RepFieldValue: Encodable, Equatable {
+    case text(String), number(Double), flag(Bool)
+    func encode(to encoder: Encoder) throws {
+        var box = encoder.singleValueContainer()
+        switch self {
+        case .text(let text): try box.encode(text)
+        case .number(let number): try box.encode(number)
+        case .flag(let flag): try box.encode(flag)
+        }
+    }
+}
+
+struct RepCustomField: Decodable, Identifiable {
+    let id: String
+    let label: String
+    let type: String
+    let options: [String]
+    let required: Bool
+    let deleted: Bool
+}
+struct RepFields: Decodable {
+    let values: [String: [String]]
+    let labels: [String: String]?
+    let hiddenFields: [String]?
+    let customFields: [RepCustomField]?
+}
+enum RepIssue: String, LocalizedError {
+    case signedOut = "Sign in again to continue."
+    case unavailable = "You no longer have access to this lead."
+    case restricted = "Outreach is restricted for this lead."
+    case conflict = "This record changed. Close the form and reopen it to review the latest version."
+    case invalid = "Check the required fields and try again."
+    case damagedDemo = "The stored demo could not be read."
+    case duplicate = "A lead with this phone number already exists."
+    case badPage = "The server returned a repeated page."
+    var errorDescription: String? { rawValue }
+}
+
+struct RepSnapshot: Codable {
+    var leads: [RepLead] = []
+    var activities: [RepActivity] = []
+    var tasks: [RepTask] = []
+    var savedKeys: Set<String> = []
+    var archivedLeads: [RepLead]?
+    var stageHistory: [String: [RepJourney.Change]]?
+    var uploadedFiles: [String: [RepFile]]?
+
+    mutating func recordStage(id: String, from: String, to: String) {
+        var history = stageHistory ?? [:]
+        history[id, default: []].insert(.init(id: UUID().uuidString, from: from, to: to, createdAt: .now), at: 0)
+        stageHistory = history
+    }
+
+    static func sample(now: Date = .now) -> Self {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: now)
+        func due(_ days: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            let day = cal.date(byAdding: .day, value: days, to: today) ?? today
+            return cal.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+        }
+        let rows = [
+            ("anika","Anika Rao","Northline Studio","Qualified"), ("ravi","Ravi Shah","Fieldwork Co.","Working"),
+            ("noor","Noor Thomas","Forma Works","Meeting booked"), ("ishan","Ishan Lal","Arc & Loom","New"),
+            ("elena","Elena Moss","Atlas Print","Working"), ("mara","Mara Chen","Morrow Paper","New"),
+            ("sam","Sam Arden","Harbour Press","Qualified")
+        ]
+        var data = Self()
+        data.leads = rows.enumerated().map { i, row in
+            RepLead(id: row.0, name: row.1, company: row.2, stage: row.3, phone: "+1202555010\(i)",
+                    source: "Referral", assignedToUid: i < 4 ? "demo" : nil)
+        }
+        data.activities = [
+            RepActivity(id: "proposal", leadId: "anika", type: "note", notes: "Sent the revised proposal. Anika asked for a call after her team review.", createdAt: due(-1,16,12), actorUid: "demo"),
+            RepActivity(id: "previous-call", leadId: "anika", type: "call", notes: "Discussed the proposal timeline.", createdAt: due(-1,15,50), outcome: "Connected", disposition: "Callback requested", actorUid: "demo"),
+            RepActivity(id: "email", leadId: "anika", type: "note", notes: "Shared the proposal by email.", createdAt: due(-2,11), actorUid: "demo")
+        ]
+        data.tasks = [
+            RepTask(id: "follow-ravi", title: "Follow up with Ravi", dueAt: due(-1,15), leadId: "ravi", canManage: true),
+            RepTask(id: "call-anika", title: "Call Anika back", dueAt: due(0,10,30), leadId: "anika", canManage: true),
+            RepTask(id: "weekly-notes", title: "Review weekly notes", dueAt: due(0,15), kind: "administrative", canEditOwn: true),
+            RepTask(id: "delivery", title: "Confirm sample delivery", dueAt: due(3,14), leadId: "ishan", canManage: true)
+        ]
+        return data
+    }
+}

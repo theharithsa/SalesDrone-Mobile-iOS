@@ -1,0 +1,42 @@
+{
+  "$schema": "schemas/project.schema.json",
+  "schemaVersion": 1,
+  "name": "SalesDrone Mobile iOS",
+  "template": {
+    "repository": "theharithsa/app-launchpad-template",
+    "revision": "bad1c398767d43630b45617cdf18d984ed3606b1",
+    "version": "1.18.0"
+  },
+  "decisions": {
+    "product": {
+      "status": "approved",
+      "value": "Plan a native iOS companion to SalesDrone with an iOS glass interface.",
+      "approval": "Requested by the project owner in the 11 December 2026 planning chat."
+    },
+    "stack": {
+      "status": "approved",
+      "value": "SwiftUI iPhone app with native tab navigation, iOS 16.0 deployment target, native Liquid Glass on iOS 26 and later, and the existing versioned SalesDrone API.",
+      "approval": "Project owner approved the design and requested iOS 16+ support with iPhone 15 and iPhone 16 family testing on 11 December 2026."
+    },
+    "hosting": {
+      "status": "proposed",
+      "value": "Use the existing SalesDrone HTTP API and internal TestFlight for the pilot.",
+      "approval": null
+    },
+    "privacy": {
+      "status": "proposed",
+      "value": "Keep customer content and credentials out of telemetry. Confirm native consent, retention and identity choices before enabling collection.",
+      "approval": null
+    },
+    "observability": {
+      "status": "approved",
+      "value": "Use the repository-local dt-obs workflow for planning and verifying observability. Native SDK and tenant configuration are pending.",
+      "approval": "Requested by the project owner in the 11 December 2026 planning chat."
+    },
+    "license": {
+      "status": "needs-user-input",
+      "value": null,
+      "approval": null
+    }
+  }
+}

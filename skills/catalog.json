@@ -1,0 +1,182 @@
+{
+  "$schema": "../schemas/catalog.schema.json",
+  "schemaVersion": 1,
+  "skills": [
+    {
+      "id": "app-launchpad",
+      "kind": "workflow",
+      "path": ".agents/skills/app-launchpad/SKILL.md",
+      "description": "Build or adopt an issue-to-release delivery workflow for an app. Use when starting a project, integrating an existing repository, or resuming a delivery task with App Launchpad. Do not use for standalone incident queries or unrelated code changes.",
+      "dependsOn": []
+    },
+    {
+      "id": "dt-obs",
+      "kind": "workflow",
+      "path": ".agents/skills/dt-obs/SKILL.md",
+      "description": "Plan, implement and verify Dynatrace browser RUM, OpenTelemetry, business events and delivery telemetry. Use when instrumenting an app, service, worker or CI workflow. Do not use for routine telemetry investigation without instrumentation changes.",
+      "dependsOn": []
+    },
+    {
+      "id": "project-design",
+      "kind": "workflow",
+      "path": "skills/project-design/SKILL.md",
+      "description": "Design product journeys, interfaces and service contracts. Use when defining the behavior, states or acceptance criteria of a change. Do not use for a delivery-only task.",
+      "dependsOn": [
+        "app-launchpad",
+        "ian-xiaohei-illustrations"
+      ]
+    },
+    {
+      "id": "project-implementation",
+      "kind": "workflow",
+      "path": "skills/project-implementation/SKILL.md",
+      "description": "Implement agreed application changes using affected service contracts. Use when changing code in an App Launchpad project. Do not use for release-only or planning-only work.",
+      "dependsOn": [
+        "app-launchpad"
+      ]
+    },
+    {
+      "id": "project-testing",
+      "kind": "workflow",
+      "path": "skills/project-testing/SKILL.md",
+      "description": "Choose and run risk-based checks for project and service changes. Use when verifying a candidate or reproducing a behavior in a controlled test. Do not use to approve production promotion.",
+      "dependsOn": [
+        "app-launchpad"
+      ]
+    },
+    {
+      "id": "project-deployment",
+      "kind": "workflow",
+      "path": "skills/project-deployment/SKILL.md",
+      "description": "Prepare, execute and verify authorized releases and rollback. Use when publishing, deploying or restoring a checked App Launchpad candidate. Do not use for ordinary feature implementation.",
+      "dependsOn": [
+        "app-launchpad"
+      ]
+    },
+    {
+      "id": "project-observability",
+      "kind": "workflow",
+      "path": "skills/project-observability/SKILL.md",
+      "description": "Maintain Dynatrace runtime and delivery instrumentation. Use when adding or verifying signals for a project change. Do not use for standalone exploratory queries.",
+      "dependsOn": [
+        "app-launchpad",
+        "dt-obs"
+      ]
+    },
+    {
+      "id": "project-handoff",
+      "kind": "workflow",
+      "path": "skills/project-handoff/SKILL.md",
+      "description": "Record or resume App Launchpad work from verified source and evidence. Use when handing off a task or restoring its current state. Do not use as a substitute for release verification.",
+      "dependsOn": [
+        "app-launchpad"
+      ]
+    },
+    {
+      "id": "service-foundation-tooling",
+      "kind": "service",
+      "path": "skills/service-foundation-tooling/SKILL.md",
+      "description": "Maintain template validators, service registration and opt-in ruleset tooling. Use when changing or diagnosing the App Launchpad foundation scripts or CI. Do not use for product features.",
+      "dependsOn": [
+        "project-implementation",
+        "project-testing",
+        "project-deployment",
+        "project-observability"
+      ]
+    },
+    {
+      "id": "ian-xiaohei-illustrations",
+      "kind": "workflow",
+      "path": "skills/ian-xiaohei-illustrations/SKILL.md",
+      "description": "Generate Ian-style English article illustrations. Use when the user or project has selected the Ian Xiaohei style for an English article, guide or explainer. Default to the Xiaohei IP, pure white hand-drawn look, sparse red/orange/blue annotations, and a clean but imaginative visual style. Do not use for generic illustration, PPT, commercial brand art, children's cartoons, or non-Xiaohei image requests unless the user explicitly asks for Ian/Xiaohei style.",
+      "dependsOn": []
+    },
+    {
+      "id": "project-documentation",
+      "kind": "workflow",
+      "path": "skills/project-documentation/SKILL.md",
+      "description": "Update project docs from actual behavior and decisions. Use when writing or verifying changed delivery, product or developer guides. Do not use for source implementation.",
+      "dependsOn": [
+        "app-launchpad",
+        "ian-xiaohei-illustrations"
+      ]
+    },
+    {
+      "id": "service-salesdrone-ios",
+      "kind": "service",
+      "path": "skills/service-salesdrone-ios/SKILL.md",
+      "description": "Maintain the salesdrone-ios service. Use when changing its source, tests or delivery. Do not use for work unrelated to this service.",
+      "dependsOn": [
+        "project-implementation",
+        "project-testing",
+        "project-deployment",
+        "project-observability",
+        "project-design",
+        "ios-hig-design"
+      ]
+    },
+    {
+      "id": "ios-hig-design",
+      "kind": "workflow",
+      "path": ".agents/skills/ios-hig-design/SKILL.md",
+      "description": "Design and review native SwiftUI or UIKit iPhone and iPad interfaces using Apple’s Human Interface Guidelines.",
+      "dependsOn": []
+    }
+  ],
+  "services": [
+    {
+      "id": "foundation-tooling",
+      "skillId": "service-foundation-tooling",
+      "sourcePaths": [
+        "scripts",
+        ".github/workflows"
+      ],
+      "entrypoints": [
+        "scripts/check_foundation.py",
+        "scripts/check_links.py",
+        "scripts/check_docs_impact.py",
+        "scripts/build_public_docs.py",
+        "scripts/add_service_skill.py",
+        "scripts/repository_ruleset.py"
+      ],
+      "owner": null,
+      "status": "planned",
+      "dependsOn": [],
+      "contracts": [
+        "schemas/catalog.schema.json",
+        "schemas/project.schema.json",
+        "schemas/evidence.schema.json",
+        "docs/policy-map.md"
+      ],
+      "testCommands": [
+        "sh scripts/check.sh"
+      ],
+      "continuation": "skills/service-foundation-tooling/continuation.md",
+      "lastReviewedRevision": null
+    },
+    {
+      "id": "salesdrone-ios",
+      "skillId": "service-salesdrone-ios",
+      "sourcePaths": [
+        "SalesDrone",
+        "Config",
+        "SalesDrone.xcodeproj"
+      ],
+      "entrypoints": [
+        "SalesDrone/App/SalesDroneApp.swift",
+        "SalesDrone.xcodeproj/project.pbxproj"
+      ],
+      "owner": "SalesDrone project owner",
+      "status": "active",
+      "dependsOn": [],
+      "contracts": [
+        "docs/observability.md"
+      ],
+      "testCommands": [
+        "xcodebuild -project SalesDrone.xcodeproj -scheme SalesDrone -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO test"
+      ],
+      "continuation": "skills/service-salesdrone-ios/continuation.md",
+      "lastReviewedRevision": null
+    }
+  ]
+}
