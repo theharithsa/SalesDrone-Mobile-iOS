@@ -1,6 +1,6 @@
 # Release impact and verification plan
 
-Status: pending decisions and implementation. This is not deployment authorization.
+For SalesDrone 1.0, use the [iPhone release candidate](ios-release.md) for store copy, review steps, signing and submission readiness.
 
 Record the maintainer model and [delivery path](../.agents/skills/app-launchpad/references/github-release.md#choose-the-delivery-path).
 When the owner chooses a weekly cadence, record the window and time zone,

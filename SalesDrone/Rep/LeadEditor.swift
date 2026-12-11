@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 struct LeadEditor: View {
@@ -59,14 +60,18 @@ struct LeadEditor: View {
                                 if changes.source != nil { LabeledContent(label("source", "Source"), value: latest.source) }
                                 if changes.stage != nil { LabeledContent(label("stage", "Sales stage"), value: latest.stage) }
                                 Button("Continue editing this version") {
+                                    MobileTelemetry.action("Continue editing this version")
                                     draft = changes.applying(to: latest)
                                     original = latest
                                     self.latest = nil
                                     needsReview = false
                                     message = nil
-                                }
+                                }.withCustomInstrumentationConfig(.useControlName("Continue editing this version"))
                             } else {
-                                Button("Load latest values") { Task { await loadLatest() } }
+                                Button("Load latest values") {
+                                    MobileTelemetry.action("Load latest values")
+                                    Task { await loadLatest() }
+                                }.withCustomInstrumentationConfig(.useControlName("Load latest values"))
                             }
                         }
                     }
@@ -76,11 +81,17 @@ struct LeadEditor: View {
         .navigationTitle("Edit lead")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+            ToolbarItem(placement: .cancellationAction) { Button("Cancel") {
+                MobileTelemetry.action("Cancel")
+                dismiss()
+            }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Cancel")) }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { Task { await save() } }
+                Button("Save") {
+                    MobileTelemetry.action("Save")
+                    Task { await save() }
+                }
                     .disabled(!available || !changes.hasChanges || needsReview || busy)
-                    .accessibilityIdentifier("leadEditor.save")
+                    .accessibilityIdentifier("leadEditor.save").withCustomInstrumentationConfig(.useControlName("Save"))
             }
         }
         .interactiveDismissDisabled(busy)
@@ -88,7 +99,7 @@ struct LeadEditor: View {
 
     private func contactField(_ key: String, _ fallback: String, _ text: Binding<String>) -> some View {
         LabeledContent(label(key, fallback)) {
-            TextField(fallback, text: text)
+            TextField(fallback, text: text).trackInputFocus("Focus lead contact field")
                 .multilineTextAlignment(.trailing)
                 .accessibilityLabel(label(key, fallback))
                 .accessibilityIdentifier("leadEditor." + key)
@@ -99,9 +110,9 @@ struct LeadEditor: View {
         let options = store.fields[key] ?? []
         let stored = key == "stage" ? original.stage : original.source
         let available = options.contains(stored) ? options : [stored] + options
-        return Picker(label(key, fallback), selection: value) {
+        return Picker(label(key, fallback), selection: value.trackingSelection("Choose lead attribute")) {
             ForEach(available, id: \.self) { Text($0.isEmpty ? "Unspecified" : $0).tag($0) }
-        }.accessibilityIdentifier("leadEditor." + key)
+        }.accessibilityIdentifier("leadEditor." + key).withCustomInstrumentationConfig(.useControlName("Choose lead attribute"), .doNotReportStateVariable)
     }
 
     private func save() async {

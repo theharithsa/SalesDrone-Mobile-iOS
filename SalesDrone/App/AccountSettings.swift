@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 struct AccountSettings: View {
@@ -24,17 +25,33 @@ struct AccountSettings: View {
                 NavigationLink(value: AppRoute.appearance) { Label("Appearance & time", systemImage: "circle.lefthalf.filled") }
                     .accessibilityIdentifier("settings.appearance")
                 NavigationLink(value: AppRoute.followUpPreferences) { Label("Follow-up preferences", systemImage: "clock.arrow.circlepath") }
-                Button { navigation.present(.inbox) } label: { Label("Notifications", systemImage: "bell") }
+                Button {
+                    MobileTelemetry.action("Notifications")
+                    navigation.present(.inbox)
+                } label: { Label("Notifications", systemImage: "bell") }.withCustomInstrumentationConfig(.useControlName("Notifications"))
+            }
+            Section("Privacy") {
+                NavigationLink { MonitoringSettings().trackDestination("Open usage privacy") } label: {
+                    Label("Usage privacy", systemImage: "hand.raised")
+                }
             }
             Section("Help") {
                 NavigationLink(value: AppRoute.about) { Label("About SalesDrone", systemImage: "info.circle") }
             }
-            Section { Button("Sign out", role: .destructive) { confirming = true } }
+            Section { Button("Sign out", role: .destructive) {
+                MobileTelemetry.action("Request sign out")
+                confirming = true
+            }.withCustomInstrumentationConfig(.useControlName("Request sign out")) }
         }
         .navigationTitle("Settings")
         .confirmationDialog("Sign out of SalesDrone?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Sign out", role: .destructive) { session.signOut(rep: rep) }
-            Button("Cancel", role: .cancel) {}
+            Button("Sign out", role: .destructive) {
+                MobileTelemetry.action("Confirm sign out")
+                session.signOut(rep: rep)
+            }.withCustomInstrumentationConfig(.useControlName("Confirm sign out"))
+            Button("Cancel", role: .cancel) {
+                MobileTelemetry.action("Cancel")
+            }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         }
     }
 }
@@ -66,6 +83,7 @@ struct AppearanceSettings: View {
                 HStack(spacing: 12) {
                     ForEach(DisplayMode.allCases) { mode in
                         Button {
+                            MobileTelemetry.action("Choose appearance")
                             draft.appearance = mode
                         } label: {
                             VStack(spacing: 8) {
@@ -76,13 +94,14 @@ struct AppearanceSettings: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(mode.rawValue.capitalized)
                         .accessibilityAddTraits(draft.appearance == mode ? .isSelected : [])
-                        .accessibilityIdentifier("appearance.\(mode.rawValue)")
+                        .accessibilityIdentifier("appearance.\(mode.rawValue)").withCustomInstrumentationConfig(.useControlName("Choose appearance"))
                     }
                 }.padding(.vertical, 6)
             } header: { Text("Appearance") } footer: { Text("System follows your iPhone’s appearance.") }
             Section("Accent colour") {
                 ForEach(AccentPalette.allCases) { accent in
                     Button {
+                        MobileTelemetry.action("Choose accent")
                         draft.accent = accent
                     } label: {
                         HStack(spacing: 12) {
@@ -91,12 +110,12 @@ struct AppearanceSettings: View {
                             Spacer()
                             if draft.accent == accent { Image(systemName: "checkmark").fontWeight(.semibold) }
                         }
-                    }.accessibilityAddTraits(draft.accent == accent ? .isSelected : [])
+                    }.accessibilityAddTraits(draft.accent == accent ? .isSelected : []).withCustomInstrumentationConfig(.useControlName("Choose accent"))
                 }
             }
             Section {
-                Toggle("Book mode", isOn: $draft.bookMode)
-                NavigationLink { TimeZoneSelector(selection: $draft.timezone) } label: {
+                Toggle("Book mode", isOn: $draft.bookMode.trackingSelection("Book mode")).withCustomInstrumentationConfig(.useControlName("Book mode"), .doNotReportStateVariable)
+                NavigationLink { TimeZoneSelector(selection: $draft.timezone).trackDestination("Open time zones") } label: {
                     LabeledContent("Time zone", value: draft.timezone)
                 }
             }
@@ -106,13 +125,14 @@ struct AppearanceSettings: View {
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
+                    MobileTelemetry.action("Save")
                     saving = true
                     Task {
                         defer { saving = false }
                         do { try await session.save(draft); dismiss() }
                         catch { failure = error.localizedDescription }
                     }
-                }.disabled(saving).accessibilityIdentifier("appearance.save")
+                }.disabled(saving).accessibilityIdentifier("appearance.save").withCustomInstrumentationConfig(.useControlName("Save"))
             }
         }
         .onAppear {
@@ -150,6 +170,7 @@ private struct TimeZoneSelector: View {
     var body: some View {
         List(TimeZone.knownTimeZoneIdentifiers.filter { search.isEmpty || $0.localizedCaseInsensitiveContains(search) }, id: \.self) { zone in
             Button {
+                MobileTelemetry.action("Choose time zone")
                 selection = zone
                 dismiss()
             } label: {
@@ -158,8 +179,8 @@ private struct TimeZoneSelector: View {
                     Spacer()
                     if selection == zone { Image(systemName: "checkmark") }
                 }
-            }
-        }.navigationTitle("Time zone").searchable(text: $search, prompt: "Search time zones")
+            }.withCustomInstrumentationConfig(.useControlName("Choose time zone"))
+        }.navigationTitle("Time zone").trackSearchActivation("Open time zone search").searchable(text: $search, prompt: "Search time zones")
     }
 }
 
@@ -172,13 +193,13 @@ struct FollowUpPreferences: View {
     @State private var saving = false
     var body: some View {
         Form {
-            Toggle("Automatic reminders", isOn: $draft.automaticReminders)
-            DatePicker("Default reminder time", selection: $time, displayedComponents: .hourAndMinute)
-            Picker("Next week means", selection: $draft.nextWeekRule) {
+            Toggle("Automatic reminders", isOn: $draft.automaticReminders.trackingSelection("Automatic reminders")).withCustomInstrumentationConfig(.useControlName("Automatic reminders"), .doNotReportStateVariable)
+            DatePicker("Default reminder time", selection: $time.trackingSelection("Default reminder time"), displayedComponents: .hourAndMinute).withCustomInstrumentationConfig(.useControlName("Default reminder time"), .doNotReportStateVariable)
+            Picker("Next week means", selection: $draft.nextWeekRule.trackingSelection("Next week means")) {
                 Text("Seven days from today").tag("seven_days")
                 Text("Next Monday").tag("next_monday")
-            }
-            Toggle("Move weekends to Monday", isOn: $draft.moveWeekends)
+            }.withCustomInstrumentationConfig(.useControlName("Next week means"), .doNotReportStateVariable)
+            Toggle("Move weekends to Monday", isOn: $draft.moveWeekends.trackingSelection("Move weekends to Monday")).withCustomInstrumentationConfig(.useControlName("Move weekends to Monday"), .doNotReportStateVariable)
             if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
         }
         .onAppear {
@@ -189,6 +210,7 @@ struct FollowUpPreferences: View {
         .navigationTitle("Follow-up preferences")
         .toolbar {
             Button("Save") {
+                MobileTelemetry.action("Save")
                 let cal = Calendar.current
                 draft.reminderTime = String(format: "%02d:%02d", cal.component(.hour, from: time), cal.component(.minute, from: time))
                 saving = true
@@ -197,7 +219,7 @@ struct FollowUpPreferences: View {
                     do { try await session.save(draft, followUps: true); dismiss() }
                     catch { errorMessage = error.localizedDescription }
                 }
-            }.disabled(saving)
+            }.disabled(saving).withCustomInstrumentationConfig(.useControlName("Save"))
         }
     }
 }

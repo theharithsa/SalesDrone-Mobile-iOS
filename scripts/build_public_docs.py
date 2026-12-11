@@ -13,11 +13,11 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDES = {
-    'product': 'Product handbook',
-    'technical': 'Technical guide',
+    'product': 'App guide',
+    'technical': 'Developer setup',
     'settings': 'Settings reference',
-    'sdlc': 'SDLC guide',
-    'pipeline': 'CI/CD pipeline',
+    'sdlc': 'Release process',
+    'pipeline': 'Build and checks',
     'privacy': 'Privacy',
     'terms': 'Terms',
     'security': 'Security',
@@ -76,8 +76,8 @@ def validate_links(output, mount, workspace_path=None):
 
 ERRORS = {
     404: ('Page not found', 'Check the spelling of the address or start again at the homepage.'),
-    500: ('Something went wrong', 'Return home and check whether your last change was saved before trying again.'),
-    501: ('This action is unavailable', 'The service does not support this action. Open the handbook to find the available steps.'),
+    500: ('Something went wrong', 'Try reloading this guide, or open the app guide from the homepage.'),
+    501: ('This action is unavailable', 'Open the app guide to find the steps for the task you want to complete.'),
     503: ('Temporarily unavailable', 'Give the service a little time and then return to the page you were using.'),
 }
 
@@ -104,10 +104,12 @@ def primary_action(site, hosting):
     return f'<a class="cta" href="{escape(url)}">{escape(label)}</a>'
 
 
-def shell(config, title, content, prefix, hosting, revision, error=False):
+def shell(config, title, content, prefix, hosting, revision, error=False, description=None):
     site = config['publicSite']
     name = escape(config['project'])
-    logo = f'<span class="brand-mark" aria-hidden="true">{escape(site["mark"])}</span>'
+    logo = (f'<picture><source media="(prefers-color-scheme: dark)" srcset="{prefix}media/app-icon-dark.png">'
+            f'<img src="{prefix}media/app-icon.png" alt="" width="34" height="34"></picture>')
+    description = escape(description or site['description'])
     stamp = f'<meta name="source-revision" content="{revision}">' if revision else ''
     docs = f'{prefix}docs/'
     footer = ' '.join(f'<a href="{docs}{key}.html">{GUIDES[key]}</a>' for key in ('privacy', 'terms', 'security'))
@@ -115,12 +117,15 @@ def shell(config, title, content, prefix, hosting, revision, error=False):
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} | {name}</title>{stamp}{robot}
+<meta name="description" content="{description}">
+<link rel="icon" type="image/png" href="{prefix}media/app-icon.png">
+<link rel="icon" type="image/png" media="(prefers-color-scheme: dark)" href="{prefix}media/app-icon-dark.png">
 <link rel="stylesheet" href="{prefix}landing.css"><link rel="stylesheet" href="{prefix}guides.css"></head>
 <body><a class="skip-link" href="#main">Skip to content</a>
 <header class="wrap header"><a class="brand" href="{prefix}index.html">{logo}{name}</a>
-<nav aria-label="Main"><a href="{docs}product.html">Handbook</a><a href="{docs}technical.html">For developers</a>{primary_action(site, hosting)}</nav></header>
+<nav aria-label="Main"><a href="{docs}product.html">App guide</a><a class="settings-link" href="{docs}settings.html">Settings</a>{primary_action(site, hosting)}</nav></header>
 <main id="main" tabindex="-1">{content}</main>
-<footer class="wrap footer"><a class="brand" href="{prefix}index.html">{name}</a><nav aria-label="Policies">{footer}</nav></footer></body></html>"""
+<footer class="wrap footer"><a class="brand" href="{prefix}index.html">{name}</a><nav aria-label="Policies"><a href="{docs}product.html#support">Support</a> {footer}</nav></footer></body></html>"""
 
 
 def render(slug, data, config, hosting, revision):
@@ -129,10 +134,11 @@ def render(slug, data, config, hosting, revision):
         f'<a href="{key}.html"' + (' aria-current="page"' if key == slug else '') + f'>{label}</a>'
         for key, label in GUIDES.items() if key not in ('privacy', 'terms', 'security')
     )
-    sections = ''.join(
-        f'<section><h2>{escape(heading)}</h2><p>{escape(body)}</p></section>'
-        for heading, body in data['sections']
-    )
+    paragraphs = []
+    for heading, body in data['sections']:
+        anchor = re.sub(r'[^a-z0-9]+', '-', heading.lower()).strip('-')
+        paragraphs.append(f'<section><h2 id="{anchor}">{escape(heading)}</h2><p>{escape(body)}</p></section>')
+    sections = ''.join(paragraphs)
     if slug == 'pipeline':
         sections += '<section><h2>Delivery flow</h2><ol class="pipeline">' + ''.join(
             f'<li><strong>{escape(stage)}</strong><span>{escape(result)}</span></li>'
@@ -140,14 +146,14 @@ def render(slug, data, config, hosting, revision):
         ) + '</ol></section>'
     links = list(data.get('links', []))
     if slug == 'security':
-        links.insert(0, ('Report a vulnerability privately', config['publicSite']['securityReport']))
+        links.insert(0, ('iOS repository security page', config['publicSite']['securityReport']))
     if links:
         sections += '<ul>' + ''.join(
             f'<li><a href="{escape(https_url(url))}">{escape(label)}</a></li>' for label, url in links
         ) + '</ul>'
     content = (f'<div class="wrap guide"><h1>{title}</h1><p class="lead">{escape(data["intro"])}</p>'
                f'{sections}<nav aria-label="Documentation">{menu}</nav></div>')
-    return shell(config, title, content, '../', hosting, revision)
+    return shell(config, title, content, '../', hosting, revision, description=data['intro'])
 
 
 def build(root, output, hosting=False, publish_for=None):
@@ -181,20 +187,21 @@ def build(root, output, hosting=False, publish_for=None):
         def write(relative, page):
             target = staged / relative
             target.parent.mkdir(exist_ok=True, parents=True)
-            target.write_text(page, encoding='utf-8', newline='\n')
+            with target.open('w', encoding='utf-8', newline='\n') as stream:
+                stream.write(page)
 
         home = (root / 'site/index.html').read_text(encoding='utf-8')
         home = home.replace('<!-- primary-action -->', primary_action(site, hosting))
-        write('index.html', shell(config, 'Home', home, './', hosting, revision))
+        write('index.html', shell(config, 'SalesDrone for iPhone', home, './', hosting, revision))
         for code, (title, explanation) in ERRORS.items():
             files = [(f'errors/{code}.html', '../')]
             if code == 404:
                 files.append(('404.html', mount))
             for filename, prefix in files:
-                content = (f'<section class="wrap hero recovery"><span class="recovery-mark" aria-hidden="true">{escape(site["mark"])}</span>'
-                           f'<p class="eyebrow">Error {code}</p><h1>{title}</h1><p class="lead">{explanation}</p>'
+                content = (f'<section class="wrap recovery">'
+                           f'<p>Error {code}</p><h1>{title}</h1><p class="lead">{explanation}</p>'
                            f'<nav class="primary-action" aria-label="Recovery"><a href="{prefix}index.html">Go home</a>'
-                           f'<a href="{prefix}docs/product.html">Open the handbook</a></nav></section>')
+                           f'<a href="{prefix}docs/product.html">Read the app guide</a></nav></section>')
                 write(filename, shell(config, title, content, prefix, hosting, revision, error=True))
         guides = staged / 'docs'
         guides.mkdir()

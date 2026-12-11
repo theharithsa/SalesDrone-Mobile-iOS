@@ -1,18 +1,62 @@
-<section class="wrap hero" aria-labelledby="title">
-  <p class="eyebrow">A GitHub repository template</p>
-  <h1 id="title">Ship your first change with a clear path to release.</h1>
-  <p class="lead">App Launchpad connects an issue, the code that solves it, the checks that prove it works and the guide a new user will read.</p>
-  <div class="primary-action"><!-- primary-action --></div>
-</section>
-<section class="wrap launch" aria-labelledby="workflow">
-  <h2 id="workflow">From an idea to a working release</h2>
-  <div class="gallery">
-    <article><h3>Start a project</h3><p>Create a repository from the template, choose the first user workflow and record the services it needs.</p><a href="docs/product.html">Follow the product handbook</a></article>
-    <article><h3>Make a change</h3><p>Link a pull request to its issue. Run the foundation checks on your machine and review the results on GitHub.</p><a href="docs/technical.html">Run the local checks</a></article>
-    <article><h3>Release and verify</h3><p>Follow the deployment path for your project. Open the published site and repeat the task a visitor would try.</p><a href="docs/pipeline.html">Follow the pipeline</a></article>
+<section class="hero" aria-labelledby="title">
+  <div class="wrap hero-layout">
+    <div class="hero-copy">
+      <p class="product-name">SalesDrone for iPhone</p>
+      <h1 id="title">Your next call,<br>at a glance.</h1>
+      <p class="hero-intro">See who is due a call, pick up the conversation and plan the next follow-up with your sales workspace in hand.</p>
+      <div class="actions"><a class="button button-light" href="#walkthrough">Explore the app <span aria-hidden="true">↓</span></a><a class="text-link" href="docs/product.html">App guide <span aria-hidden="true">→</span></a></div>
+      <p class="availability">iOS 16 or later <span aria-hidden="true">·</span> Preparing for App Store release</p>
+    </div>
+    <div class="hero-stage">
+      <img class="hero-mark" src="media/salesdrone-mark-dark.png" alt="" aria-hidden="true" width="256" height="256">
+      <div class="device hero-device"><picture><source media="(prefers-color-scheme: dark)" srcset="media/today-dark.png"><img src="media/today.png" alt="Today shows the next callback, the day’s agenda and recent leads in the fictional demo workspace." width="615" height="1335" fetchpriority="high"></picture></div>
+    </div>
   </div>
 </section>
-<section class="wrap launch"><h2>Choose how your team works</h2>
-  <p class="lead">Set repository protections, agree who can release changes, and give each service an owner and a working test command.</p>
-  <nav class="primary-action" aria-label="Maintainer guides"><a href="docs/settings.html">Settings reference</a><a href="docs/sdlc.html">Delivery guide</a></nav>
+<section class="wrap walkthrough" id="walkthrough" aria-labelledby="workflow">
+  <div class="section-heading">
+    <h2 id="workflow">From the call to <br>the follow-up.</h2>
+    <p>Try the demo with fictional leads, or sign in with an approved Google account to work with your team’s records.</p>
+  </div>
+  <div class="screen-grid">
+    <figure class="screen-card">
+      <figcaption><h3>Pick up where you left off</h3><p>Open a lead from Today. Read the latest conversation, check the sales stage and see who owns the next step.</p></figcaption>
+      <a class="screen-field lead-field light-shot" href="media/lead.png" aria-label="View full lead details screenshot"><div class="device"><img src="media/lead.png" alt="A lead’s detail screen showing sales stage, owner and conversation history." width="615" height="1335" loading="lazy"></div></a>
+      <a class="screen-field lead-field dark-shot" href="media/lead-dark.png" aria-label="View full lead details screenshot"><div class="device"><img src="media/lead-dark.png" alt="A lead’s detail screen showing sales stage, owner and conversation history." width="615" height="1335" loading="lazy"></div></a>
+    </figure>
+    <figure class="screen-card">
+      <figcaption><h3>Give the next call a time</h3><p>Choose Log call, record the outcome and turn on Schedule a follow-up. Your saved follow-up appears in Tasks.</p></figcaption>
+      <a class="screen-field call-field light-shot" href="media/log-call.png" aria-label="View full Log call screenshot"><div class="device"><img src="media/log-call.png" alt="The Log call form with outcome, disposition, call notes and follow-up controls." width="615" height="1335" loading="lazy"></div></a>
+      <a class="screen-field call-field dark-shot" href="media/log-call-dark.png" aria-label="View full Log call screenshot"><div class="device"><img src="media/log-call-dark.png" alt="The Log call form with outcome, disposition, call notes and follow-up controls." width="615" height="1335" loading="lazy"></div></a>
+    </figure>
+  </div>
+  <details class="demo-tour">
+    <summary>Watch the callback walkthrough <span>11 seconds</span></summary>
+    <div class="demo-playback">
+      <video aria-label="Anika’s callback on iPhone Air" controls playsinline preload="none" poster="media/today.png" width="615" height="1335">
+        <source src="media/callback.mp4" type="video/mp4">
+        <track kind="captions" srclang="en" label="English screen descriptions" src="media/callback.vtt">
+        <a href="media/callback.mp4">Open the MP4 walkthrough</a>
+      </video>
+      <div class="tour-notes">
+        <h3>On iPhone Air</h3>
+        <ol>
+          <li>Today shows Anika Rao’s 10:30 AM callback at Northline Studio.</li>
+          <li>Opening the callback brings up Anika’s lead history, including her request for a call after the team reviews the proposal.</li>
+          <li>Tapping Log call opens a sheet for the outcome, notes and next follow-up.</li>
+        </ol>
+      </div>
+    </div>
+  </details>
+</section>
+<section class="guide-band" aria-labelledby="guides">
+  <div class="wrap guide-band-inner">
+    <h2 id="guides">Using SalesDrone</h2>
+    <nav class="guide-list" aria-label="iPhone guides">
+      <a href="docs/product.html"><span>Start in the demo</span><span aria-hidden="true">→</span></a>
+      <a href="https://github.com/theharithsa/SalesDrone-Mobile-iOS/blob/main/docs/web-and-iphone.md"><span>Compare web and iPhone features</span><span aria-hidden="true">→</span></a>
+      <a href="docs/settings.html"><span>Appearance and privacy</span><span aria-hidden="true">→</span></a>
+      <a href="docs/technical.html"><span>Run the app in Xcode</span><span aria-hidden="true">→</span></a>
+    </nav>
+  </div>
 </section>

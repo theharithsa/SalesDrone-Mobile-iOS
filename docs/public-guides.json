@@ -1,179 +1,97 @@
 {
-  "project": "App Launchpad",
+  "project": "SalesDrone",
   "guides": {
     "product": {
-      "intro": "App Launchpad is a GitHub template for starting a project and shipping reviewed changes.",
+      "intro": "Start with the fictional workspace and take one callback from Today through to Tasks.",
       "sections": [
-        [
-          "Start a project",
-          "Create a repository from the template, record the template version, and agree on one user workflow before selecting services."
-        ],
-        [
-          "Review a change",
-          "Open an issue with the intended outcome and acceptance criteria. Link the implementation PR and use its checks to see what was verified."
-        ]
-      ]
+        ["Open a workspace", "Open SalesDrone on your iPhone and choose Try demo. Today opens with sample leads and an agenda. The demo stores its changes on that installation. To work in your team’s workspace, use Continue with Google and choose the account your administrator has approved."],
+        ["Find your way around", "Use the icons at the bottom of the screen to move between Today (calendar), Leads (two people), Tasks (checklist), Workspace (four squares) and Search (magnifying glass)."],
+        ["Prepare for a callback", "On Today, select the Next call card. The lead page shows the account, sales stage, owner and conversation history. You can also browse Leads or use Search to find a lead your account can access."],
+        ["Log the call", "Choose Log call on the lead page. Select an outcome and disposition, then enter your call notes. To arrange another conversation, turn on Schedule a follow-up, enter the next action and select its due time. Tap Save to return to the lead."],
+        ["Find the follow-up", "Open Tasks to find the follow-up you just scheduled. Open a task to review its details. Your available actions depend on the task’s owner, the lead and your workspace permissions."],
+        ["If access changes", "If Google sign-in opens an access message, ask your administrator to verify the invited email and active membership. If a lead becomes unavailable, return to the list and refresh. Retry a failed save on the existing form after checking the connection."],
+        ["App availability", "The iOS app is being prepared for release. Developers can build and run the demo from the public source using the Developer setup guide."],
+        ["Support", "For sign-in, permission or data requests, contact your workspace administrator. Include your iOS version, the screen you reached and the error message. For an app bug using the fictional demo, open a GitHub issue with steps to reproduce. Remove secrets and customer information before sharing a report."]
+      ],
+      "links": [["Compare web and iPhone features", "https://github.com/theharithsa/SalesDrone-Mobile-iOS/blob/main/docs/web-and-iphone.md"], ["Report a demo app issue", "https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues"]]
     },
     "technical": {
-      "intro": "The template provides repository tooling and a static site. Generated projects choose their own application stack.",
+      "intro": "Run the native SwiftUI demo from the SalesDrone iOS repository on a Mac with Xcode and an iPhone simulator runtime.",
       "sections": [
-        [
-          "Repository checks",
-          "Install Python 3.11+, Git and a POSIX shell (Git Bash or WSL on Windows). From a clean clone, run sh scripts/check.sh; on Windows Git Bash use PYTHON=python sh scripts/check.sh. Expect foundation, Markdown links, public docs and unit tests to pass. The required foundation CI check waits for both Linux and Windows; default-encoding warnings fail either platform."
-        ],
-        [
-          "Publication",
-          "GitHub Releases stores tagged template versions. GitHub Pages can publish the curated site once enabled on the repository."
-        ]
-      ]
+        ["Open the project", "Clone the SalesDrone Mobile iOS repository linked below and open SalesDrone.xcodeproj. Select the SalesDrone scheme and an installed iPhone simulator. The first build resolves the pinned Swift packages and the matching SwiftUI monitoring instrumentor."],
+        ["Run a first session", "Choose Product → Run and tap Try demo. The Today screen should show a next callback. Open the lead, log a call and check the saved follow-up in Tasks. The demo runs locally without a Firebase configuration file."],
+        ["Connect an approved workspace", "Live sign-in requires the matching Firebase iOS registration, Google Sign-In configuration, App Check and an approved workspace account. The README describes how an authorized maintainer supplies the local configuration. The app talks to the existing versioned SalesDrone HTTP API, which checks membership and record scope."],
+        ["Test the app", "Choose Product → Test in Xcode. Unit tests exercise the API, session and data rules. UI tests run with isolated fictional records. A simulator run checks that device profile and runtime. Signing and a physical-device installation are separate steps for distribution."]
+      ],
+      "links": [["Open the iOS repository and setup instructions", "https://github.com/theharithsa/SalesDrone-Mobile-iOS"]]
     },
     "settings": {
-      "intro": "App Launchpad has repository configuration. It has no in-app settings panel.",
+      "intro": "Open Account settings from Today to adjust how SalesDrone looks, how it schedules your work and whether it shares usage data.",
       "sections": [
-        [
-          "GitHub Pages",
-          "The repository owner enables Pages and selects GitHub Actions as the publishing source. Publication runs from the default branch."
-        ],
-        [
-          "Repository protection",
-          "Repository maintainers set the required check and review policy. The foundation check is the template baseline. Update the policy when the project adds its own application checks."
-        ],
-        [
-          "Settings in generated apps",
-          "For each real setting, document its default, who can change it, whether it applies to one account or the whole workspace, and when changes take effect."
-        ]
+        ["Appearance and time", "Choose Appearance & time. System follows the iPhone’s appearance. Choose Light or Dark to keep that appearance in the app. Select an accent, choose a time zone or enable Book mode for the lead directory, then choose Save."],
+        ["Navigation appearance", "On iOS 16–18, SalesDrone uses the standard iPhone tab bar. On iOS 26 and later, it uses Liquid Glass and respects your system appearance and accessibility settings. On iOS 27, open Settings → Appearance → Liquid Glass on your iPhone. Move the slider left for clearer glass or right for more tint."],
+        ["Follow-up preferences", "Choose Follow-up preferences for automatic reminders and scheduling defaults. Review the reminder time and weekend options, then save. An individual call’s Schedule a follow-up setting controls the next action for that call."],
+        ["Usage privacy", "Open Usage privacy on the sign-in screen or from Account settings. Share usage data starts off. Turning it on allows Dynatrace to receive interactions, performance and API operation results. When you sign in, your workspace email identifies the monitored session. Turn the switch off to withdraw sharing."],
+        ["Account access", "Workspace administrators manage roles and lead access. If a feature is missing, ask your administrator which permissions your account has. Sign out through Account settings before switching accounts."]
       ]
     },
     "sdlc": {
-      "intro": "The software development life cycle takes a change from an issue to a verified release.",
+      "intro": "SalesDrone for iPhone is in release preparation. The source and local demo are available for review.",
       "sections": [
-        [
-          "Plan and implement",
-          "Set the expected outcome in an issue. Work on a short-lived branch. Update the affected product, technical, settings, or delivery guide in the same PR."
-        ],
-        [
-          "Review and release",
-          "Record the documentation decision and test evidence in the PR. The template uses a checked implementation PR to the default branch. Applications with deployed pre-production verify the release candidate there before a separate promotion PR."
-        ],
-        [
-          "Review production documentation",
-          "Before the production release, reconcile the README with the shipped changes and live links. Complete the dated changelog. Confirm that SECURITY.md still describes supported versions, access boundaries and private reporting. Update affected product, technical, settings, SDLC, pipeline and operator guides in the release PR."
-        ],
-        [
-          "Verify the result",
-          "Confirm the published tag or live revision. Follow the changed guides from their live entry points at desktop and phone widths. Record the steps, observed results, source revision, and any gaps. Keep clean-checkout and live evidence separate."
-        ],
-        [
-          "Reconcile released work",
-          "After the tag and release are verified, assign shipped issues and merged PRs to that release milestone. Close the milestone when all intended work is resolved, and verify the state on GitHub. Keep unfinished work visible in its next agreed milestone."
-        ]
-      ]
+        ["Review the candidate", "The team reviews the native screens, the steps for a demo callback and the integration with the existing SalesDrone workspace. The repository’s testing guide records the device profiles and runtimes exercised."],
+        ["Prepare distribution", "Distribution requires a signed build, App Store Connect metadata and review of the app’s data disclosures. Availability through the App Store or TestFlight depends on the owner’s distribution setup."],
+        ["Follow release progress", "The iOS repository is the source for code changes, verification notes and published versions. This site will link to the App Store once a public listing is available."]
+      ],
+      "links": [["iPhone changelog", "https://github.com/theharithsa/SalesDrone-Mobile-iOS/blob/main/CHANGELOG.md"], ["iOS repository", "https://github.com/theharithsa/SalesDrone-Mobile-iOS"]]
     },
     "pipeline": {
-      "intro": "Follow the GitHub Actions stages from proposed change to published documentation.",
-      "stages": [
-        [
-          "Pull request",
-          "Linux and Windows jobs validate metadata, the documentation decision, public-site links and unit tests with strict encoding warnings. The required foundation gate passes only when both platform jobs succeed."
-        ],
-        [
-          "Review and merge",
-          "The maintainer reviews the current evidence and merges the approved PR into the default branch."
-        ],
-        [
-          "Publish",
-          "On an eligible default-branch change, the Pages workflow builds the curated artifact and publishes it if Pages is enabled."
-        ],
-        [
-          "Verify",
-          "Open the live guides and check the expected revision and changed links."
-        ]
-      ],
+      "intro": "App verification, documentation packaging and App Store distribution each have a different result.",
       "sections": [
-        [
-          "When a check fails",
-          "Fix the issue in the PR and check the new revision. If a Pages job fails after merge, review that publishing run and verify the live docs separately."
-        ]
+        ["Investigate a failure", "For an app failure, reproduce the workflow using fictional data on the same device profile and runtime. For a site change, run the public documentation builder and open the generated pages at desktop and phone widths."]
+      ],
+      "stages": [
+        ["Build and test in Xcode", "Compile the app and run the SalesDrone scheme tests. Exercise sign-in separately using an authorized configuration."],
+        ["Check the source and guides", "The repository checks validate project metadata, references, local documentation links and the curated public site."],
+        ["Review the site preview", "Open the landing page, follow the demo instructions, visit Settings and read the privacy notice. Check the current app images and their descriptions."],
+        ["Publish approved artifacts", "The repository’s Pages workflow can publish a reviewed documentation build once Pages is enabled. The signed iOS application follows Apple’s distribution and review process."]
       ]
     },
     "privacy": {
-      "intro": "You can read these pages without creating an App Launchpad account. GitHub hosts the website and the repository.",
+      "intro": "SalesDrone offers a local demo and a signed-in workspace. Your choice determines where the app sends the records you enter.",
       "sections": [
-        [
-          "When you visit",
-          "These static pages load the published site files. GitHub Pages records visitor IP addresses for security. This starter adds no advertising trackers, analytics scripts or account database."
-        ],
-        [
-          "When you contribute",
-          "Public issues and pull requests display your GitHub profile and the content you submit. Use fictional data in examples. For a private question about personal data in this repository, contact the maintainer through the security reporting form. GitHub handles requests about your GitHub account through its privacy support."
-        ]
+        ["Demo records", "Try demo opens a fictional workspace on the device. Demo edits stay on that installation. Use sample names and notes when exploring the demo."],
+        ["Signed-in workspace", "Continue with Google uses Google Sign-In and Firebase Authentication to identify your account. Firebase App Check helps verify the app making requests. SalesDrone’s API receives the information needed for the operation you choose, such as saving a lead, call note or follow-up. The service checks your role and lead access."],
+        ["Optional usage monitoring", "Share usage data is off by default. If you opt in, Dynatrace receives app interactions, request performance and operation results. The app tags signed-in sessions with the member’s workspace email. It clears that tag on sign-out. Client business events use a trace identifier to match the associated API request. The app leaves screen recording and crash reporting off."],
+        ["Change your choice", "Open Usage privacy on the sign-in screen or in Account settings. Turn Share usage data off to stop future mobile monitoring. Ask your workspace administrator about access to existing records, corrections and data removal requests."],
+        ["Visiting this site", "These documentation pages serve static files. GitHub describes its handling of Pages traffic in the notices linked below."]
       ],
-      "links": [
-        [
-          "GitHub Pages and visitor data",
-          "https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection"
-        ],
-        [
-          "GitHub privacy statement",
-          "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"
-        ]
-      ]
+      "links": [["GitHub Pages and visitor data", "https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection"], ["GitHub privacy statement", "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement"]]
     },
     "terms": {
-      "intro": "App Launchpad supplies a software template and documentation for maintaining your own repository.",
+      "intro": "SalesDrone’s public iOS source, its fictional demo and a team’s live workspace serve different uses.",
       "sections": [
-        [
-          "Using the template",
-          "The repository is available under the MIT License. You can copy and adapt it under its license terms, including keeping the copyright and license notice with substantial copies. The license describes warranty and liability limits."
-        ],
-        [
-          "Your project",
-          "You choose your application’s services, permissions, policies and deployment. Creating a repository through GitHub uses your GitHub account and is subject to GitHub’s terms. Check the contribution guide before submitting changes."
-        ]
+        ["iOS source", "The repository includes its software license. Read the license in the repository for the terms that apply to copying or adapting the source."],
+        ["Workspace use", "Use the live workspace with the account and permissions assigned by your organization. Follow its rules for entering and handling customer records. Contact your administrator if you need access to a different set of leads."],
+        ["Contributions", "Use fictional records for public examples, screenshots and issue reports. Review the contribution guide before submitting changes."]
       ],
-      "links": [
-        [
-          "Read the MIT License",
-          "https://github.com/theharithsa/app-launchpad-template/blob/main/LICENSE"
-        ],
-        [
-          "Contribution guide",
-          "https://github.com/theharithsa/app-launchpad-template/blob/main/CONTRIBUTING.md"
-        ],
-        [
-          "GitHub terms",
-          "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service"
-        ]
-      ]
+      "links": [["Read the repository license", "https://github.com/theharithsa/SalesDrone-Mobile-iOS/blob/main/LICENSE"], ["Contribution guide", "https://github.com/theharithsa/SalesDrone-Mobile-iOS/blob/main/CONTRIBUTING.md"]]
     },
     "security": {
-      "intro": "Send a suspected vulnerability to the maintainer privately before sharing details publicly.",
+      "intro": "Use a private channel for a suspected security issue. Keep credentials, customer records and screenshots of live accounts out of public reports.",
       "sections": [
-        [
-          "File a private report",
-          "Open the private reporting form below and sign in to GitHub. Include the affected version, the component and the impact. Use a synthetic example and remove credentials and personal information. The maintainer can follow up in the private advisory."
-        ],
-        [
-          "What is covered",
-          "Report problems in the starter, build scripts, workflows and published pages here. For an app created from this template, use that app’s own security contact. The contribution guide covers ordinary bugs and improvements."
-        ]
-      ],
-      "links": [
-        [
-          "Repository security policy",
-          "https://github.com/theharithsa/app-launchpad-template/security/policy"
-        ]
+        ["Report an iPhone app issue", "Contact your SalesDrone workspace administrator privately. Include the app version or source revision, iOS version, the affected screen and an example using fictional data. For a source-level vulnerability, ask the maintainer for a private contact channel before sending report details."],
+        ["Account or record access", "Ask the administrator of your SalesDrone workspace to review an unexpected permission or membership change. Signing in identifies the account, and the backend independently checks which workspace records it may access."]
       ]
     }
   },
   "publicSite": {
-    "repository": "theharithsa/app-launchpad-template",
-    "pagesBase": "/app-launchpad-template/",
-    "mark": "↗",
-    "actionLabel": "Use the template",
-    "actionUrl": "https://github.com/new?template_owner=theharithsa&template_name=app-launchpad-template",
+    "repository": "theharithsa/SalesDrone-Mobile-iOS",
+    "pagesBase": "/SalesDrone-Mobile-iOS/",
+    "description": "Explore SalesDrone for iPhone. Work through your callbacks, record conversations and schedule follow-ups in your sales workspace.",
+    "actionLabel": "GitHub",
+    "actionUrl": "https://github.com/theharithsa/SalesDrone-Mobile-iOS",
     "signInPath": null,
     "appOrigin": null,
-    "securityReport": "https://github.com/theharithsa/app-launchpad-template/security/advisories/new"
+    "securityReport": "https://github.com/theharithsa/SalesDrone-Mobile-iOS/security"
   }
 }

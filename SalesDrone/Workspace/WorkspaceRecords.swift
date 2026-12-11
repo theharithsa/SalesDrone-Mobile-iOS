@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -34,10 +35,18 @@ struct WorkspaceArchives: View {
         }
         .navigationTitle("Archives")
         .confirmationDialog("Restore archived lead?", isPresented: Binding(get: { restore != nil }, set: { if !$0 { restore = nil } }), presenting: restore) { item in
-            Button("Restore \(item.name)") { Task { await restoreLead(item) } }
-            Button("Cancel", role: .cancel) {}
+            Button("Restore \(item.name)") {
+                MobileTelemetry.action("Confirm restore lead")
+                Task { await restoreLead(item) }
+            }.withCustomInstrumentationConfig(.useControlName("Confirm restore lead"))
+            Button("Cancel", role: .cancel) {
+                MobileTelemetry.action("Cancel")
+            }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         }
-        .refreshable { revision += 1 }
+        .refreshable {
+            MobileTelemetry.action("Refresh archives")
+            revision += 1
+        }
     }
 
     private func row(_ item: ArchivedEntry) -> some View {
@@ -51,8 +60,11 @@ struct WorkspaceArchives: View {
             Spacer()
             if session.can("leads:edit") {
                 Menu {
-                    Button("Restore lead") { restore = item }
-                } label: { Label("Actions for " + item.name, systemImage: "ellipsis") }.labelStyle(.iconOnly).disabled(busy)
+                    Button("Restore lead") {
+                        MobileTelemetry.action("Restore lead")
+                        restore = item
+                    }.withCustomInstrumentationConfig(.useControlName("Restore lead"))
+                } label: { Label("Actions for " + item.name, systemImage: "ellipsis") }.labelStyle(.iconOnly).disabled(busy).withCustomInstrumentationConfig(.useControlName("Archived lead actions"))
             }
         }.padding(.vertical, 6)
     }
@@ -124,30 +136,36 @@ struct WorkspaceReport: View {
     var body: some View {
         Form {
             Section("Filters") {
-                TextField("Sales stage", text: $stage)
-                TextField("Enquiry source", text: $source)
+                TextField("Sales stage", text: $stage).trackInputFocus("Focus report stage filter")
+                TextField("Enquiry source", text: $source).trackInputFocus("Focus report source filter")
             }
-            Section { Picker("Format", selection: $excel) { Text("Excel workbook").tag(true); Text("CSV").tag(false) } }
+            Section { Picker("Format", selection: $excel.trackingSelection("Format")) { Text("Excel workbook").tag(true); Text("CSV").tag(false) }.withCustomInstrumentationConfig(.useControlName("Format"), .doNotReportStateVariable) }
             Section("Columns") {
-                ForEach(columns, id: \.0) { key, name in
+                ForEach(columns, id: \.0) { column in
+                    let (key, name) = column
                     Button {
+                        MobileTelemetry.action("Choose export column")
                         if selected.contains(key) { selected.remove(key) } else { selected.insert(key) }
                     } label: {
                         HStack { Text(name).foregroundStyle(.primary); Spacer(); if selected.contains(key) { Image(systemName: "checkmark") } }
-                    }.accessibilityValue(selected.contains(key) ? "Selected" : "Unselected")
+                    }.accessibilityValue(selected.contains(key) ? "Selected" : "Unselected").withCustomInstrumentationConfig(.useControlName("Choose export column"))
                 }
             }
             Section {
-                Toggle("Include recorded comments", isOn: $comments)
+                Toggle("Include recorded comments", isOn: $comments.trackingSelection("Include recorded comments")).withCustomInstrumentationConfig(.useControlName("Include recorded comments"), .doNotReportStateVariable)
             } footer: { Text("Each comment gets its own column in date order.") }
             if let error { Text(error).foregroundStyle(.secondary) }
         }.disabled(busy).navigationTitle("Export leads")
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button(busy ? "Preparing…" : "Export") { Task { await export() } }.disabled(selected.isEmpty || busy)
+                Button(busy ? "Preparing…" : "Export") {
+                    MobileTelemetry.action("Export leads")
+                    Task { await export() }
+                }.disabled(selected.isEmpty || busy).withCustomInstrumentationConfig(.useControlName("Export leads"))
             }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: excel ? .salesDroneWorkbook : .commaSeparatedText, defaultFilename: "SalesDrone leads") { result in
+            if case .success = result { MobileTelemetry.action("Save exported report") }
             if case .failure(let failure) = result { error = failure.localizedDescription }
             document = nil
         }

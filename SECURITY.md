@@ -1,15 +1,11 @@
-# Security policy
+# SalesDrone iOS security
 
-## Supported template versions
+The iOS app is in release preparation. For a report from a development build, identify the commit, app version and iOS version you tested.
 
-Use the latest published App Launchpad release for security fixes and tooling updates. Include the affected version or commit when reporting an issue. [Published versions](https://github.com/theharithsa/app-launchpad-template/releases)
+## Report a concern
 
-## Report a template vulnerability
+Contact your SalesDrone workspace administrator privately about unexpected data access or account activity. For a source-level vulnerability, ask the maintainer for a private contact channel before sending report details. Include the affected component, impact and steps using fictional records. Keep customer details, authorization headers, App Check tokens and private configuration out of public issues. [SalesDrone iOS repository security](https://github.com/theharithsa/SalesDrone-Mobile-iOS/security)
 
-[Submit a private vulnerability report](https://github.com/theharithsa/app-launchpad-template/security/advisories/new). Include the affected component, observed behavior, likely impact, and an isolated reproduction with synthetic data. Keep credentials and customer records out of reports, and keep vulnerability details out of public issues.
+## Scope
 
-## Replace this section during app setup
-
-Record the generated app's own supported versions and verified private reporting route before inviting reports. Replace the template-specific routing above. Public GitHub projects can use private vulnerability reporting after the owner configures it. [GitHub reporting setup](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository)
-
-Describe the app's access model and data-handling boundaries in its [service inventory](docs/services.md). Follow the [secrets and trust policy](.agents/skills/app-launchpad/references/safety.md) for published materials.
+This repository owns the iPhone client, its interactions with the versioned SalesDrone API and its public documentation. The API checks authentication, App Check, membership and record scope. Report a backend issue through the backend project’s security process. [SalesDrone backend security](https://github.com/theharithsa/SalesDrone/security)

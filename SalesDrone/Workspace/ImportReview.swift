@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 private enum WorksheetValue: Decodable {
@@ -88,13 +89,14 @@ struct ImportRows: View {
         List {
             WorkspacePages(path: "/imports/\(job.id)/rows", revision: job.version ?? 0, empty: "No reviewed rows.") { (record: ImportRecord) in
                 Button {
+                    MobileTelemetry.action("Open import row")
                     selected = record
                 } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         LabeledContent(record.row?.name ?? "Row \(record.rowNumber)", value: record.outcome ?? record.classification ?? "Preparing")
                         Text([record.error ?? record.reason, record.decision?.capitalized].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundStyle(.secondary)
                     }.padding(.vertical, 4)
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open import row"))
             }
         }.navigationTitle("Review rows")
         .sheet(item: $selected) { row in
@@ -146,6 +148,7 @@ private struct ImportRowEditor: View {
                 Section("Match to an accessible lead") {
                     ForEach((row.candidates ?? []).filter { $0.archived != true }) { candidate in
                         Button {
+                            MobileTelemetry.action("Choose candidate lead")
                             selection.target = candidate.id
                         } label: {
                             HStack {
@@ -156,20 +159,24 @@ private struct ImportRowEditor: View {
                                 Spacer()
                                 if selection.target == candidate.id { Image(systemName: "checkmark") }
                             }
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Choose candidate lead"))
                     }
-                    TextField("SalesDrone lead ID", text: $selection.target).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    Button("Compare selected lead") { Task { await submit("match") } }
-                        .disabled(!validTarget)
+                    TextField("SalesDrone lead ID", text: $selection.target).trackInputFocus("Focus import match ID").textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button("Compare selected lead") {
+                        MobileTelemetry.action("Compare selected lead")
+                        Task { await submit("match") }
+                    }
+                        .disabled(!validTarget).withCustomInstrumentationConfig(.useControlName("Compare selected lead"))
                 }
             }
             if !row.differences.isEmpty {
                 Section {
-                    ForEach(row.differences, id: \.key) { key, difference in
+                    ForEach(row.differences, id: \.key) { field in
+                        let (key, difference) = field
                         Toggle(isOn: Binding(get: { selection.incoming.contains(key) }, set: { enabled in
                             if enabled { selection.incoming.insert(key); selection.clear.remove(key) }
                             else { selection.incoming.remove(key) }
-                        })) {
+                        }).trackingSelection("Choose workbook value")) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(difference.label ?? difference.sourceColumn ?? CSVInput.label(key)).font(.headline)
                                 if difference.conflict == true { Label("Needs your decision", systemImage: "exclamationmark.circle").font(.footnote) }
@@ -177,17 +184,17 @@ private struct ImportRowEditor: View {
                                 Text("Current · " + (difference.current?.display ?? "Empty")).font(.footnote)
                                 Text("Workbook · " + (difference.incoming?.display ?? "Empty")).font(.footnote)
                             }
-                        }.disabled(!editable)
+                        }.disabled(!editable).withCustomInstrumentationConfig(.useControlName("Choose workbook value"), .doNotReportStateVariable)
                     }
                 } header: { Text("Use workbook values") } footer: { Text("Unselected values keep their current contents.") }
             }
             if editable, !row.optionalFields.isEmpty {
-                DisclosureGroup("Clear optional values") {
+                TrackedDisclosure("Toggle clearable import fields", title: Text("Clear optional values")) {
                     ForEach(row.optionalFields, id: \.self) { key in
                         Toggle(CSVInput.label(key), isOn: Binding(get: { selection.clear.contains(key) }, set: { enabled in
                             if enabled { selection.clear.insert(key); selection.incoming.remove(key) }
                             else { selection.clear.remove(key) }
-                        }))
+                        }).trackingSelection("Choose field to clear")).withCustomInstrumentationConfig(.useControlName("Choose field to clear"), .doNotReportStateVariable)
                     }
                 }
             }
@@ -195,22 +202,41 @@ private struct ImportRowEditor: View {
                 Section {
                     if row.canAccept {
                         Button(row.classification == "Duplicate" ? "Confirm skip" : "Accept selected changes") {
+                            MobileTelemetry.action("Confirm import decision")
                             if selection.clear.isEmpty { Task { await submit("accept") } } else { confirmClear = true }
-                        }
+                        }.withCustomInstrumentationConfig(.useControlName("Confirm import decision"))
                     }
-                    if row.canCreate { Button("Create a separate lead") { confirmCreate = true } }
-                    Button("Skip this row") { Task { await submit("skip") } }
+                    if row.canCreate { Button("Create a separate lead") {
+                        MobileTelemetry.action("Create a separate lead")
+                        confirmCreate = true
+                    }.withCustomInstrumentationConfig(.useControlName("Create a separate lead")) }
+                    Button("Skip this row") {
+                        MobileTelemetry.action("Skip this row")
+                        Task { await submit("skip") }
+                    }.withCustomInstrumentationConfig(.useControlName("Skip this row"))
                 }
             }
-            if let error { Section { Text(error); Button("Reload comparison") { Task { await reload() } } } }
+            if let error { Section { Text(error); Button("Reload comparison") {
+                MobileTelemetry.action("Reload comparison")
+                Task { await reload() }
+            }.withCustomInstrumentationConfig(.useControlName("Reload comparison")) } }
         }.disabled(busy).interactiveDismissDisabled(busy)
         .navigationTitle("Row \(row.rowNumber)").navigationBarTitleDisplayMode(.inline)
-        .toolbar { Button("Done") { dismiss() }.disabled(busy) }
+        .toolbar { Button("Done") {
+            MobileTelemetry.action("Done")
+            dismiss()
+        }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Done")) }
         .confirmationDialog("Create a separate lead for this row?", isPresented: $confirmCreate) {
-            Button("Create separate lead") { Task { await submit("create") } }
+            Button("Create separate lead") {
+                MobileTelemetry.action("Create separate lead")
+                Task { await submit("create") }
+            }.withCustomInstrumentationConfig(.useControlName("Create separate lead"))
         }
         .confirmationDialog("Clear the selected values when this import is committed?", isPresented: $confirmClear) {
-            Button("Approve clearing values", role: .destructive) { Task { await submit("accept") } }
+            Button("Approve clearing values", role: .destructive) {
+                MobileTelemetry.action("Approve clearing values")
+                Task { await submit("accept") }
+            }.withCustomInstrumentationConfig(.useControlName("Approve clearing values"))
         }
     }
 

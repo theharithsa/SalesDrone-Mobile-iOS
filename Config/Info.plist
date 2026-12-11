@@ -20,6 +20,30 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>DTXApplicationID</key>
+	<string>df582b7d-d8ec-464b-87f5-22687e420483</string>
+	<key>DTXBeaconURL</key>
+	<string>https://bf12470wrz.bf.dynatrace.com/mbeacon</string>
+	<key>DTXUserOptIn</key>
+	<true/>
+	<key>DTXStartupLoadBalancing</key>
+	<true/>
+	<key>DTXStartupWithGrailEnabled</key>
+	<true/>
+	<key>DTXAutoStart</key>
+	<false/>
+	<key>DTXSwiftUIInstrumentSimulatorBuilds</key>
+	<true/>
+	<key>DTXUIActionNamePrivacy</key>
+	<true/>
+	<key>DTXUIAdvancedLabelDetection</key>
+	<false/>
+	<key>DTXExcludedSwiftUIFiles</key>
+	<array>
+		<string>SalesDroneTests/</string>
+		<string>SalesDroneUITests/</string>
+		<string>DerivedData/</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

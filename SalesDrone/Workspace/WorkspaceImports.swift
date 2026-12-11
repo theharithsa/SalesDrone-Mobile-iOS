@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -63,16 +64,19 @@ struct WorkspaceImports: View {
                             }
                         } icon: { Image(systemName: "tablecells").font(.title2).foregroundStyle(.tint) }
                     }
-                    Button { chooseFile = true } label: { Label("Choose spreadsheet", systemImage: "folder") }
+                    Button {
+                        MobileTelemetry.action("Choose spreadsheet")
+                        chooseFile = true
+                    } label: { Label("Choose spreadsheet", systemImage: "folder") }.withCustomInstrumentationConfig(.useControlName("Choose spreadsheet"))
                 } footer: { Text(session.mode == .demo ? "Include a name and phone number. Company, email and source are optional." : "Include a name and a phone number or email. Company and source are optional.") }
                 if !table.isEmpty {
                     Section("Worksheet") {
                         if sheets.count > 1 {
-                            Picker("Sheet", selection: Binding(get: { currentSheet }, set: { name in Task { await switchSheet(name) } })) {
+                            Picker("Sheet", selection: Binding(get: { currentSheet }, set: { name in Task { await switchSheet(name) } }).trackingSelection("Sheet")) {
                                 ForEach(sheets) { sheet in Text(sheet.name).tag(sheet.name) }
-                            }
+                            }.withCustomInstrumentationConfig(.useControlName("Sheet"), .doNotReportStateVariable)
                         } else { LabeledContent("Sheet", value: currentSheet) }
-                        Stepper("Header row · \(header + 1)", value: $header, in: 0...max(0, table.count - 1))
+                        Stepper("Header row · \(header + 1)", value: $header.trackingSelection("Choose header row"), in: 0...max(0, table.count - 1)).withCustomInstrumentationConfig(.useControlName("Choose header row"), .doNotReportStateVariable)
                     }
                     Section("Column mapping") {
                         if table.indices.contains(header) {
@@ -80,10 +84,10 @@ struct WorkspaceImports: View {
                                 Picker(table[header][index].isEmpty ? "Column \(index + 1)" : table[header][index], selection: Binding(
                                     get: { mapping[index] ?? "" },
                                     set: { mapping[index] = $0; applyMapping() }
-                                )) {
+                                ).trackingSelection("Map import column")) {
                                     Text("Skip").tag("")
                                     ForEach(CSVInput.fields, id: \.self) { Text(CSVInput.label($0)).tag($0) }
-                                }
+                                }.withCustomInstrumentationConfig(.useControlName("Map import column"), .doNotReportStateVariable)
                             }
                         }
                         if let mappingError { Text(mappingError).font(.footnote).foregroundStyle(.secondary) }
@@ -92,18 +96,21 @@ struct WorkspaceImports: View {
                 if !rows.isEmpty {
                     if session.mode == .live {
                         Section {
-                            Picker("Matching leads", selection: $duplicateMode) {
+                            Picker("Matching leads", selection: $duplicateMode.trackingSelection("Matching leads")) {
                                 Text("Skip duplicates").tag("skip")
                                 Text("Compare and update").tag("update")
                                 Text("Keep separate").tag("keep")
-                            }
+                            }.withCustomInstrumentationConfig(.useControlName("Matching leads"), .doNotReportStateVariable)
                         }
                     }
                     Section("Preview") {
                         ForEach(rows.indices.prefix(5), id: \.self) { index in
                             LabeledContent(rows[index]["name"] ?? "Unnamed lead", value: rows[index]["source"] ?? "")
                         }
-                        Button(busy ? "Working…" : "Validate rows") { Task { await validate() } }
+                        Button(busy ? "Working…" : "Validate rows") {
+                            MobileTelemetry.action("Validate rows")
+                            Task { await validate() }
+                        }.withCustomInstrumentationConfig(.useControlName("Validate rows"))
                     }
                 }
                 if demoPreview {
@@ -111,7 +118,10 @@ struct WorkspaceImports: View {
                         LabeledContent("Validated rows", value: String(rows.count))
                         LabeledContent("Imported", value: String(demoImported))
                         if demoImported < rows.count {
-                            Button("Import enquiries") { confirmation = true }
+                            Button("Import enquiries") {
+                                MobileTelemetry.action("Import enquiries")
+                                confirmation = true
+                            }.withCustomInstrumentationConfig(.useControlName("Import enquiries"))
                         }
                     }
                 }
@@ -124,24 +134,42 @@ struct WorkspaceImports: View {
                     if job.invalid > 0 { LabeledContent("Invalid rows", value: String(job.invalid)) }
                     if let pending = job.pending { LabeledContent("Awaiting review", value: String(pending)) }
                     if job.formatVersion == 3 {
-                        NavigationLink("Review rows") { ImportRows(job: job, changed: { self.job = $0 }) }
+                        NavigationLink("Review rows") { ImportRows(job: job, changed: { self.job = $0 }).trackDestination("Open import review") }
                         if session.can("imports:write") {
-                            if job.status == "Preparing" { Button("Prepare next group") { Task { await advance("plan", job) } } }
+                            if job.status == "Preparing" { Button("Prepare next group") {
+                                MobileTelemetry.action("Prepare next group")
+                                Task { await advance("plan", job) }
+                            }.withCustomInstrumentationConfig(.useControlName("Prepare next group")) }
                             if job.status == "Preview", (job.reviewOffset ?? 0) < job.total {
-                                Button("Approve matched rows") { Task { await advance("review", job) } }
+                                Button("Approve matched rows") {
+                                    MobileTelemetry.action("Approve matched rows")
+                                    Task { await advance("review", job) }
+                                }.withCustomInstrumentationConfig(.useControlName("Approve matched rows"))
                             }
                             if ["Preview", "Importing"].contains(job.status), (job.pending ?? 0) == 0, (job.reviewOffset ?? 0) >= job.total {
-                                Button(job.status == "Importing" ? "Continue import" : "Import reviewed enquiries") { confirmation = true }
+                                Button(job.status == "Importing" ? "Continue import" : "Import reviewed enquiries") {
+                                    MobileTelemetry.action("Continue import")
+                                    confirmation = true
+                                }.withCustomInstrumentationConfig(.useControlName("Continue import"))
                             }
-                            if job.status == "Blocked" { Button("Refresh matches") { Task { await advance("refresh", job) } } }
+                            if job.status == "Blocked" { Button("Refresh matches") {
+                                MobileTelemetry.action("Refresh matches")
+                                Task { await advance("refresh", job) }
+                            }.withCustomInstrumentationConfig(.useControlName("Refresh matches")) }
                         }
                     }
-                    Button("Reload status") { Task { await reload(job.id) } }
+                    Button("Reload status") {
+                        MobileTelemetry.action("Reload status")
+                        Task { await reload(job.id) }
+                    }.withCustomInstrumentationConfig(.useControlName("Reload status"))
                 }
             }
             if let error { Text(error).foregroundStyle(.secondary) }
             if session.mode == .live {
-                Section { Button { showHistory = true } label: { Label("Import history", systemImage: "clock") } }
+                Section { Button {
+                    MobileTelemetry.action("Import history")
+                    showHistory = true
+                } label: { Label("Import history", systemImage: "clock") }.withCustomInstrumentationConfig(.useControlName("Import history")) }
             }
         }
         .navigationTitle("Import leads").disabled(busy)
@@ -151,29 +179,39 @@ struct WorkspaceImports: View {
             }
         }
         .fileImporter(isPresented: $chooseFile, allowedContentTypes: [.salesDroneWorkbook, .commaSeparatedText]) { result in
-            if case .success(let url) = result { Task { await open(url) } }
+            if case .success(let url) = result {
+                MobileTelemetry.action("Choose import spreadsheet")
+                Task { await open(url) }
+            }
             else if case .failure(let issue) = result, (issue as NSError).code != NSUserCancelledError { error = issue.localizedDescription }
         }
         .onValueChange(of: header) { _ in remap() }
         .onValueChange(of: duplicateMode) { _ in fileKey = UUID(); job = nil }
         .confirmationDialog("Import reviewed enquiries?", isPresented: $confirmation) {
             Button("Import enquiries") {
+                MobileTelemetry.action("Import enquiries")
                 Task { if session.mode == .demo { await importDemo() } else if let job { await advance("commit", job) } }
-            }
-            Button("Cancel", role: .cancel) {}
+            }.withCustomInstrumentationConfig(.useControlName("Import enquiries"))
+            Button("Cancel", role: .cancel) {
+                MobileTelemetry.action("Cancel")
+            }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         }
         .sheet(isPresented: $showHistory) {
             NavigationStack {
                 List {
                     WorkspacePages(path: "/imports", empty: "No imports yet.") { (entry: ImportJobRecord) in
                         Button {
+                            MobileTelemetry.action("Open import history item")
                             job = entry; filename = ""; rows = []; table = []; workbookBytes = nil; sheets = []; error = nil; showHistory = false
                         } label: {
                             LabeledContent(entry.filename, value: entry.status)
-                        }
+                        }.withCustomInstrumentationConfig(.useControlName("Open import history item"))
                     }
                 }.navigationTitle("Import history")
-                .toolbar { Button("Done") { showHistory = false } }
+                .toolbar { Button("Done") {
+                    MobileTelemetry.action("Done")
+                    showHistory = false
+                }.withCustomInstrumentationConfig(.useControlName("Done")) }
             }
         }
     }

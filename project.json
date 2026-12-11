@@ -24,14 +24,14 @@
       "approval": null
     },
     "privacy": {
-      "status": "proposed",
-      "value": "Keep customer content and credentials out of telemetry. Confirm native consent, retention and identity choices before enabling collection.",
-      "approval": null
+      "status": "approved",
+      "value": "Use explicit opt-in for native monitoring. Use the signed-in member's email as the RUM user tag. Exclude customer content and credentials from telemetry.",
+      "approval": "The project owner requested DTXUserOptIn and member email tagging for login and app opens."
     },
     "observability": {
       "status": "approved",
-      "value": "Use the repository-local dt-obs workflow for planning and verifying observability. Native SDK and tenant configuration are pending.",
-      "approval": "Requested by the project owner in the 11 December 2026 planning chat."
+      "value": "Instrument the app with Dynatrace Mobile RUM in the supplied frontend. Cover app interactions and emit client-observed business events with the backend request's W3C trace ID.",
+      "approval": "The project owner supplied the iOS frontend settings and requested trace-linked business events and click coverage."
     },
     "license": {
       "status": "needs-user-input",

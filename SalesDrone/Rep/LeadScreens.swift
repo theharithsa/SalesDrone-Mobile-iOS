@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 import QuickLook
 import UniformTypeIdentifiers
@@ -40,9 +41,9 @@ struct LeadScreen: View {
     }
 
     private var activityPicker: some View {
-        Picker("Activity",selection:$activity) {
+        Picker("Activity",selection:$activity.trackingSelection("Activity")) {
             ForEach(segments,id:\.self) { Text($0) }
-        }
+        }.withCustomInstrumentationConfig(.useControlName("Activity"), .doNotReportStateVariable)
     }
     var body: some View {
         Group {
@@ -77,7 +78,10 @@ struct LeadScreen: View {
                             Divider()
                         }
                         if session.can("activities:write") {
-                            Button { commenting = true } label: { Label("Add comment", systemImage: "square.and.pencil") }.padding(.vertical,16)
+                            Button {
+                                MobileTelemetry.action("Add comment")
+                                commenting = true
+                            } label: { Label("Add comment", systemImage: "square.and.pencil") }.padding(.vertical,16).withCustomInstrumentationConfig(.useControlName("Add comment"))
                         }
                         Divider()
                         NavigationLink("Files",value:AppRoute.files(id)).padding(.vertical,12)
@@ -85,31 +89,47 @@ struct LeadScreen: View {
                         NavigationLink("Lead journey",value:AppRoute.journey(id)).padding(.vertical,12)
                     }.padding(.horizontal,20).padding(.vertical,12)
                 }
-                .refreshable { await reload() }
+                .refreshable {
+                    MobileTelemetry.action("Refresh lead details")
+                    await reload()
+                }
                 .toolbar {
                     ToolbarItem {
                         Menu {
                             if session.can("leads:edit"), !lead.archived {
-                                Button { editing = lead } label: { Label("Edit lead", systemImage: "pencil") }
+                                Button {
+                                    MobileTelemetry.action("Edit lead")
+                                    editing = lead
+                                } label: { Label("Edit lead", systemImage: "pencil") }.withCustomInstrumentationConfig(.useControlName("Edit lead"))
                                 Divider()
                             }
-                            Button { nav.push(.files(id)) } label: { Label("Files", systemImage: "doc") }
-                            Button { nav.push(.journey(id)) } label: { Label("Lead journey", systemImage: "list.bullet") }
+                            Button {
+                                MobileTelemetry.action("Files")
+                                nav.push(.files(id))
+                            } label: { Label("Files", systemImage: "doc") }.withCustomInstrumentationConfig(.useControlName("Files"))
+                            Button {
+                                MobileTelemetry.action("Lead journey")
+                                nav.push(.journey(id))
+                            } label: { Label("Lead journey", systemImage: "list.bullet") }.withCustomInstrumentationConfig(.useControlName("Lead journey"))
                             if session.can("leads:edit"), !lead.archived {
                                 Divider()
                                 Button(role: .destructive) {
+                                    MobileTelemetry.action("Archive lead")
                                     archiveCandidate = lead
                                     confirmingArchive = true
-                                } label: { Label("Archive lead", systemImage: "archivebox") }
+                                } label: { Label("Archive lead", systemImage: "archivebox") }.withCustomInstrumentationConfig(.useControlName("Archive lead"))
                             }
                         } label: { Label("More",systemImage:"ellipsis") }
                             .accessibilityIdentifier("lead.more")
-                            .disabled(archiving)
+                            .disabled(archiving).withCustomInstrumentationConfig(.skipInstrumentation)
                     }
                     if session.can("activities:write") {
                         ToolbarItem(placement:.bottomBar) {
-                            Button { nav.present(.logCall(id)) } label: { HStack { Image(systemName:"phone"); Text("Log call") } }
-                                .disabled(!lead.canContact).accessibilityIdentifier("lead.logCall")
+                            Button {
+                                MobileTelemetry.action("Log call")
+                                nav.present(.logCall(id))
+                            } label: { HStack { Image(systemName:"phone"); Text("Log call") } }
+                                .disabled(!lead.canContact).accessibilityIdentifier("lead.logCall").withCustomInstrumentationConfig(.useControlName("Log call"))
                         }
                     }
                     if #available(iOS 26, *) {
@@ -119,8 +139,11 @@ struct LeadScreen: View {
                     }
                     if session.can("tasks:write") {
                         ToolbarItem(placement:.bottomBar) {
-                            Button { nav.present(.reminder(id)) } label: { HStack { Image(systemName:"bell"); Text("Set reminder") } }
-                                .accessibilityIdentifier("lead.reminder")
+                            Button {
+                                MobileTelemetry.action("Set reminder")
+                                nav.present(.reminder(id))
+                            } label: { HStack { Image(systemName:"bell"); Text("Set reminder") } }
+                                .accessibilityIdentifier("lead.reminder").withCustomInstrumentationConfig(.useControlName("Set reminder"))
                         }
                     }
                 }
@@ -128,15 +151,23 @@ struct LeadScreen: View {
             } else if let error {
                 UnavailableStateView {
                     Label("Couldn’t load lead",systemImage:"exclamationmark.circle")
-                } description: { Text(error) } actions: { Button("Retry") { Task { await reload() } } }
+                } description: { Text(error) } actions: { Button("Retry") {
+                    MobileTelemetry.action("Retry")
+                    Task { await reload() }
+                }.withCustomInstrumentationConfig(.useControlName("Retry")) }
             } else { ProgressView("Loading lead") }
         }
         .sheet(item: $editing, onDismiss: { Task { await reload() } }) { lead in
             NavigationStack { LeadEditor(lead: lead) }
         }
         .confirmationDialog("Archive this lead?", isPresented: $confirmingArchive, titleVisibility: .visible, presenting: archiveCandidate) { lead in
-            Button("Archive lead", role: .destructive) { Task { await archive(lead) } }
-            Button("Cancel", role: .cancel) {}
+            Button("Archive lead", role: .destructive) {
+                MobileTelemetry.action("Archive lead")
+                Task { await archive(lead) }
+            }.withCustomInstrumentationConfig(.useControlName("Archive lead"))
+            Button("Cancel", role: .cancel) {
+                MobileTelemetry.action("Cancel")
+            }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         } message: { lead in
             Text("Pending outreach for " + lead.displayName + " will be cancelled. You can restore this lead from Archives.")
         }
@@ -192,7 +223,10 @@ struct BookScreen: View {
                 Divider().padding(.top,26)
                 VStack(spacing:0) {
                     ForEach(Array(index.dropFirst(min(page,pageCount-1)*3).prefix(3))) { lead in
-                        Button { nav.push(.lead(lead.id)) } label: {
+                        Button {
+                            MobileTelemetry.action("Open lead from book")
+                            nav.push(.lead(lead.id))
+                        } label: {
                             HStack(alignment:.top) {
                                 Text(String(lead.displayName.prefix(1))).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).frame(width:25,alignment:.leading)
                                 VStack(alignment:.leading,spacing:6) {
@@ -203,20 +237,29 @@ struct BookScreen: View {
                                 Spacer()
                                 Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
                             }.contentShape(Rectangle()).padding(.vertical,17)
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open lead from book"))
                         Divider()
                     }
                 }.id(page)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion:.move(edge:direction > 0 ? .trailing : .leading).combined(with:.opacity),removal:.opacity))
                 HStack {
-                    Button { turn(-1) } label: { Label("Previous sheet", systemImage: "chevron.left") }.disabled(page == 0)
+                    Button {
+                        MobileTelemetry.action("Previous sheet")
+                        turn(-1)
+                    } label: { Label("Previous sheet", systemImage: "chevron.left") }.disabled(page == 0).withCustomInstrumentationConfig(.useControlName("Previous sheet"))
                     Spacer()
                     Text("Sheet \(min(page+1,pageCount)) of \(pageCount)").font(.subheadline)
                     Spacer()
-                    Button { turn(1) } label: { Label("Next sheet", systemImage: "chevron.right") }.disabled(page+1 >= pageCount)
+                    Button {
+                        MobileTelemetry.action("Next sheet")
+                        turn(1)
+                    } label: { Label("Next sheet", systemImage: "chevron.right") }.disabled(page+1 >= pageCount).withCustomInstrumentationConfig(.useControlName("Next sheet"))
                 }.labelStyle(.iconOnly).padding(.vertical,21)
                 if store.nextLeadPage != nil {
-                    Button("Load more leads") { Task { do { try await store.loadMoreLeads() } catch { self.error = error.localizedDescription } } }
+                    Button("Load more leads") {
+                        MobileTelemetry.action("Load more leads")
+                        Task { do { try await store.loadMoreLeads() } catch { self.error = error.localizedDescription } }
+                    }.withCustomInstrumentationConfig(.useControlName("Load more leads"))
                 }
             }.padding(.horizontal,25).padding(.top,15)
         }
@@ -225,7 +268,9 @@ struct BookScreen: View {
         .repError($error)
         .simultaneousGesture(DragGesture(minimumDistance:45).onEnded { value in
             guard abs(value.translation.width) > 1.6 * abs(value.translation.height) else { return }
-            turn(value.translation.width < 0 ? 1 : -1)
+            let forward = value.translation.width < 0
+            MobileTelemetry.action(forward ? "Swipe to next lead sheet" : "Swipe to previous lead sheet")
+            turn(forward ? 1 : -1)
         })
     }
     private func turn(_ step: Int) {
@@ -260,8 +305,14 @@ struct LeadFilesScreen: View {
                     if let upload {
                         Section {
                             LabeledContent("File",value:upload.name)
-                            Button(busy ? "Uploading…" : "Upload") { Task { await send(upload) } }.disabled(busy)
-                            Button("Cancel",role:.cancel) { self.upload = nil }.disabled(busy)
+                            Button(busy ? "Uploading…" : "Upload") {
+                                MobileTelemetry.action("Upload attachment")
+                                Task { await send(upload) }
+                            }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Upload attachment"))
+                            Button("Cancel",role:.cancel) {
+                                MobileTelemetry.action("Cancel")
+                                self.upload = nil
+                            }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Cancel"))
                         }
                     }
                     Section {
@@ -275,8 +326,11 @@ struct LeadFilesScreen: View {
                                 }
                                 Spacer()
                                 Menu {
-                                    Button("Open file") { Task { await open(file) } }
-                                } label: { Label("File actions", systemImage: "ellipsis") }.labelStyle(.iconOnly).disabled(busy || file.state != "Ready")
+                                    Button("Open file") {
+                                        MobileTelemetry.action("Open file")
+                                        Task { await open(file) }
+                                    }.withCustomInstrumentationConfig(.useControlName("Open file"))
+                                } label: { Label("File actions", systemImage: "ellipsis") }.labelStyle(.iconOnly).disabled(busy || file.state != "Ready").withCustomInstrumentationConfig(.useControlName("File actions"))
                             }.padding(.vertical,9)
                         }
                         if files.isEmpty && !loading { Text("No files").foregroundStyle(.secondary) }
@@ -288,16 +342,23 @@ struct LeadFilesScreen: View {
                 }.listStyle(.plain)
             }
         }.navigationTitle("Files")
-        .refreshable { await reload() }.task(id:id) { await reload() }
+        .refreshable {
+            MobileTelemetry.action("Refresh lead files")
+            await reload()
+        }.task(id:id) { await reload() }
         .onValueChange(of:phase) { p in if p == .active { Task { await reload() } } }
         .toolbar {
             if !forbidden && session.can("leads:edit") {
-                ToolbarItem { Button { choosingFile = true } label: { Label("Upload file", systemImage: "plus") }.disabled(busy) }
+                ToolbarItem { Button {
+                    MobileTelemetry.action("Upload file")
+                    choosingFile = true
+                } label: { Label("Upload file", systemImage: "plus") }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Upload file")) }
             }
         }
         .fileImporter(isPresented:$choosingFile,allowedContentTypes:allowedTypes) { result in
             do {
                 let url = try result.get()
+                MobileTelemetry.action("Choose lead attachment")
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 let handle = try FileHandle(forReadingFrom:url)
@@ -386,7 +447,7 @@ struct JourneyScreen: View {
                             Text(stage).font(.title.weight(.semibold))
                         } footer: { Text("Current sales stage") }
                     }
-                    DisclosureGroup("Workspace stages") {
+                    TrackedDisclosure("Toggle workspace stages", title: Text("Workspace stages")) {
                         ForEach(store.fields["stage"] ?? [],id:\.self) { Text($0) }
                     }
                     Section("Stage history") {
@@ -401,7 +462,10 @@ struct JourneyScreen: View {
                     }
                 }
             }
-        }.navigationTitle("Lead journey").task(id:id) { await reload() }.refreshable { await reload() }.repError($error)
+        }.navigationTitle("Lead journey").task(id:id) { await reload() }.refreshable {
+            MobileTelemetry.action("Refresh lead journey")
+            await reload()
+        }.repError($error)
     }
     private func reload() async {
         do { (stage,changes,historyComplete) = try await store.journey(for:id); unavailable = false }

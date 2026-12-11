@@ -1,17 +1,70 @@
-# SalesDrone iOS observability plan
+# SalesDrone iOS monitoring
 
-The native pilot covers a signed-in rep opening a callback, recording a call and scheduling a reminder. The existing SalesDrone API owns permissions, writes and durable business events. The iOS client can measure the rep's wait and the result it displays. [Existing backend signal contract](https://github.com/theharithsa/SalesDrone/blob/2a2cc624a6861ff7068d78e8aab5ad9b1eb7f721/docs/observability.md)
+SalesDrone uses the Dynatrace Mobile SDK and the mobile frontend configured by the project owner. The app’s Info.plist sets `DTXApplicationID`, `DTXBeaconURL`, `DTXUserOptIn`, `DTXStartupLoadBalancing` and `DTXStartupWithGrailEnabled`. Xcode resolves OneAgent through Swift Package Manager. Tenant retention, sampling and access rules are managed in Dynatrace. [iOS setup](https://docs.dynatrace.com/latest/observe/mobile/ios/01-initial-setup) · [Privacy options](https://docs.dynatrace.com/latest/observe/mobile/ios/04-privacy-and-data-collection)
 
-| Journey | Proposed client signal | Verification in the pilot |
-| --- | --- | --- |
-| Open Today or a lead | Duration from request to rendered content, operation name, success or bounded error code | Try an empty workspace, an assigned-only member and a revoked session. Verify the UI on each outcome. |
-| Log call and set follow-up | Save duration and result per attempt. Preserve the logical write identity on retry. | Interrupt a synthetic save after dispatch. Retry, refresh the web record and verify one call and one reminder. Confirm durable events using backend evidence. |
-| Complete or reschedule | Operation, duration, conflict or successful response | Change the same task on the web and verify that the iPhone surfaces the stale version. Confirm the final due time with the current server record. |
+## Consent and identity
 
-## Before enabling collection
+The app starts with collection off. Open **Usage privacy** from sign-in or account settings and turn on **Share usage data** to opt in. Apply the consent choice before reporting actions, events or identity. Use the authenticated member’s email solely as the RUM user tag. Apply the tag on sign-in and restored authenticated opens. Clear it on logout, account change and withdrawal. The app leaves crash reporting and Session Replay off, including when these features are enabled in the tenant. Restrict event attributes and control names to bounded product vocabulary. Exclude lead names, customer email, search text, note text, filenames, raw URLs, bodies and tokens. [iOS user and session management](https://docs.dynatrace.com/latest/observe/mobile/ios/09-user-and-session)
 
-Select a supported native mobile integration, confirm the target Dynatrace environment and agree on consent, retention and sampling. Keep Session Replay off. Use bounded operation, result, environment and app-version dimensions. Exclude contact details, email identity, note text, task titles, raw URLs and tokens. Keep exporter credentials server-side. Reuse the backend's existing committed events and correlate only where the chosen integration actually propagates context. Telemetry failures must allow successful saves to finish normally.
+## API attempts and business events
 
-## Evidence
+The mobile event type is `salesdrone.ios.operation.response`. It records a client-observed HTTP response for selected operations, including workspace access, mutations, and dashboard or export requests. The [API telemetry implementation](../SalesDrone/Integration/MobileAPITelemetry.swift) owns the operation names, redacts HTTP URLs and uses the SDK’s W3C context. The backend owns committed outcomes. A retry can produce another response for the same logical write. Use the backend’s committed event ID to count business transactions. [Backend signal contract](https://github.com/theharithsa/SalesDrone/blob/2a2cc624a6861ff7068d78e8aab5ad9b1eb7f721/docs/observability.md)
 
-Record the issue, checked commit, CI run and signed TestFlight build for the pilot. Use fictional records for device checks. Record SDK output, successful ingestion, tenant query results and an observed mobile-to-backend link individually as each is verified. Native collection, ingestion and tenant verification are pending. [dt-obs verification guide](../.agents/skills/dt-obs/references/verification.md)
+| Field | Meaning |
+| --- | --- |
+| `trace_id` | The 32-character hexadecimal W3C trace ID for the outbound API attempt. The backend extracts its parent context from the request. |
+| `event.authority` | `client-observed` |
+| `operation` | A fixed operation name, for example `workspace.access` |
+| `outcome`, `http.response.status_code` | `accepted` for HTTP 2xx, `rejected` for other terminal HTTP responses, with the numeric status |
+| `attempt` | Ordinal for the API client’s attempt |
+| `error.type` | Bounded error classification on rejection |
+
+An absent trace context, an opt-out or a transport failure can leave a response event absent. When a span is absent, check sampling, OTLP export and tenant access before concluding the request never ran. Native RUM-to-trace navigation also requires the captured mobile HTTP event to carry the backend’s `trace.id`. [Frontend/backend linking](../.agents/skills/dt-obs-frontends/references/frontend-backend-linking.md)
+
+## Verify in Grail
+
+Record the iOS build, device/runtime, UTC test window and expected tap sequence. Use a consented account with access to fictional QA records. In Grail, scope queries with the configured `dt.rum.application.id`. The display name in Experience Vitals is **SalesDrone iOS**, and the observed `frontend.name` in `user.events` is `SalesDrone_iOS`. Exercise sign-in, authenticated reopen, a successful save, a rejected or retried request, then sign-out. Check withdrawal from a previously consented session. Keep email and customer data out of published receipts.
+
+1. In Experience Vitals, select the configured iOS frontend. In Users & Sessions, verify the signed-in test session carries its expected user tag and a later guest session has no inherited tag. Viewing identifiers requires the sensitive RUM field permissions. [Session queries and permissions](../.agents/skills/dt-obs-frontends/references/user-sessions.md)
+2. In the same test window, inspect interactions and actions. Compare one tap at a time with the expected control and look for duplicate custom and automatic records. Restrict the query to the test session to exclude other traffic. The SDK supplies raw interactions. App control handlers supply named user actions for activations, route changes and document-picker handoff. The [interaction coverage inventory](ios-interaction-coverage.md) lists the automatic and manual capture paths. Each RUM type has its own record. [Mobile actions](https://docs.dynatrace.com/latest/observe/mobile/ios/10-user-actions)
+3. Query the response events, then compare their trace IDs with exported spans. One populated backend span ID identifies a server span from that attempt. For native request navigation, open the corresponding request from the mobile session and inspect its trace link separately.
+
+In the first query, copy the session ID from a matching `user.events` row or Users & Sessions. The business event and RUM row in the pilot used different session-ID representations. The cross-signal join below uses the W3C trace ID.
+
+```dql
+fetch user.events, from: -15m
+| filter dt.rum.session.id == "<test-session-id>"
+| filter characteristics.has_user_action or characteristics.has_user_interaction
+| fields start_time, user_action.name, ui_element.custom_name, ui_element.name, interaction.type, view.name, trace.id
+| sort start_time asc
+```
+
+The join keeps mobile response events even if the API span cannot be found in the selected window. The event's string trace ID is converted to the native trace field type.
+
+```dql
+fetch bizevents, from: -15m
+| filter event.type == "salesdrone.ios.operation.response"
+| fields timestamp, operation, outcome, attempt, http.response.status_code, trace_id,
+    trace_key = toUid(trace_id)
+| join [
+    fetch spans, from: -15m
+    | filter service.name == "salesdrone-api"
+    | fields trace_key = trace.id, span.id, span.name
+  ], on: {trace_key}, kind: leftOuter, fields: {span.id, span.name}
+| sort timestamp desc
+| limit 100
+```
+
+Record the query window, build, safe operation, matching trace and span IDs, and the observed interaction or action. Keep local simulator evidence, beacon acceptance, searchable Grail events and verified trace links as distinct receipts. [dt-obs evidence guidance](../.agents/skills/dt-obs/references/verification.md)
+
+## Verified in the tenant
+
+On 11 December 2026 the iPhone 16 simulator made a read-only workspace request. At 18:15:09.771 UTC the second attempt returned HTTP 401. The query above matched its rejected `workspace.access` business event to the `salesdrone-api` span using the event’s `trace_id`. The same trace contained the ingress spans `GET /api/*` and `api.forward`. The first attempt produced a native RUM HTTP event whose trace matched its own API span. Authenticated CRM writes and the production member email tag still need a live test. [QA ledger](../qa/evidence.json)
+
+On iPhone 15 running iOS 17.5, the initial demo walkthrough at 18:21–18:23 UTC returned ten touch interactions and two user actions. Grail showed the manual `Navigate back` action and an automatic tab-button action. Several touches carried generic UIKit view names, including `UIView`. A later query found the route action `Open team activity` at 18:22:52.721 UTC. The baseline still lacked product labels for Log call and Cancel. [Interaction inventory](ios-interaction-coverage.md)
+
+On 11 December 2026, one iPhone 15 simulator session on iOS 17.5 returned all nine expected post-consent user actions in order from 18:54:24.591 to 18:54:31.410 UTC. Each appeared once in `user.events`: `Done`, `Try demo`, `Open next call`, `Log call`, `Schedule a follow-up`, `Cancel`, `Navigate back`, `Select Workspace tab` and `Open team activity`. The test used fictional demo data. Build-time evidence for the other controls is in the [interaction inventory](ios-interaction-coverage.md).
+
+On iPhone 16, a controlled SDK test used a reserved test email after opt-in. At 18:55:57.720 UTC on 11 December 2026, the iOS identity-change record in Grail matched the expected address. The query filtered `characteristics.has_user_identifier` and returned a boolean comparison against `user.identifier`, keeping the field value out of the result. The same run produced the named action `Verify QA email tag`. This verifies SDK delivery for the fixture identity. The Firebase sign-in and membership flow require their own end-to-end identity check.
+
+The iPhone 15 then switched off sharing and relaunched. The same Grail query counted three matching actions for the opted-in `Open next call`, `Log call` and `Cancel` sequence. It returned zero matching actions for the repeat from 18:58:59 through 18:59:10 UTC on 11 December 2026.

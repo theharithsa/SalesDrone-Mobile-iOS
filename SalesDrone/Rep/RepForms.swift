@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 private struct EntryToolbar: ViewModifier {
@@ -10,9 +11,13 @@ private struct EntryToolbar: ViewModifier {
     func body(content: Content) -> some View {
         content.disabled(busy)
             .toolbar {
-                ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
+                ToolbarItem(placement:.cancellationAction) { Button("Cancel") {
+                    MobileTelemetry.action("Cancel")
+                    dismiss()
+                }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Cancel")) }
                 ToolbarItem(placement:.confirmationAction) {
                     Button(label) {
+                        MobileTelemetry.action("Save entry")
                         guard !busy else { return }
                         busy = true
                         Task {
@@ -21,7 +26,7 @@ private struct EntryToolbar: ViewModifier {
                             catch { self.error = error.localizedDescription }
                             busy = false
                         }
-                    }.accessibilityIdentifier("rep.save").disabled(!allowed || busy)
+                    }.accessibilityIdentifier("rep.save").disabled(!allowed || busy).withCustomInstrumentationConfig(.useControlName("Save entry"))
                 }
             }
             .interactiveDismissDisabled(busy).navigationBarTitleDisplayMode(.inline)
@@ -46,7 +51,6 @@ struct CallForm: View {
     @EnvironmentObject private var session: AppSession
     @State private var key = UUID()
     @State private var draft = RepActivityDraft(expectedVersion:0)
-    @State private var details = false
     @State private var follow = false
     @State private var minutes = 0
     @State private var next = RepReminderDraft()
@@ -68,33 +72,33 @@ struct CallForm: View {
                 Form {
                     EntryIdentity(lead:lead)
                     Section {
-                        Picker("Outcome",selection:$draft.outcome) {
+                        Picker("Outcome",selection:$draft.outcome.trackingSelection("Outcome")) {
                             ForEach(store.fields["outcome"] ?? [],id:\.self) { Text($0).tag(Optional($0)) }
-                        }
-                        Picker("Disposition",selection:$draft.disposition) {
+                        }.withCustomInstrumentationConfig(.useControlName("Outcome"), .doNotReportStateVariable)
+                        Picker("Disposition",selection:$draft.disposition.trackingSelection("Disposition")) {
                             ForEach(store.fields["disposition"] ?? [],id:\.self) { Text($0).tag(Optional($0)) }
-                        }
-                        DisclosureGroup("Duration & stage",isExpanded:$details) {
-                            Stepper("Duration: \(minutes) min",value:$minutes,in:0...1440)
+                        }.withCustomInstrumentationConfig(.useControlName("Disposition"), .doNotReportStateVariable)
+                        TrackedDisclosure("Toggle call details", title: Text("Duration & stage")) {
+                            Stepper("Duration: \(minutes) min",value:$minutes.trackingSelection("Choose call duration"),in:0...1440).withCustomInstrumentationConfig(.useControlName("Choose call duration"), .doNotReportStateVariable)
                             if session.can("leads:edit") {
-                                Picker("Sales stage",selection:$draft.stage) {
+                                Picker("Sales stage",selection:$draft.stage.trackingSelection("Sales stage")) {
                                     Text(lead.stage).tag(String?.none)
                                     ForEach((store.fields["stage"] ?? []).filter { $0 != lead.stage },id:\.self) { Text($0).tag(Optional($0)) }
-                                }
+                                }.withCustomInstrumentationConfig(.useControlName("Sales stage"), .doNotReportStateVariable)
                             } else { LabeledContent("Sales stage",value:lead.stage) }
                         }
                     }
                     Section("Call notes") {
-                        TextField("Add a note",text:$draft.notes,axis:.vertical).lineLimit(2...6)
+                        TextField("Add a note",text:$draft.notes,axis:.vertical).trackInputFocus("Focus call note").lineLimit(2...6)
                             .accessibilityIdentifier("call.notes")
                     }
                     if session.can("tasks:write") {
                         Section {
-                            Toggle("Schedule a follow-up",isOn:$follow.animation()).accessibilityIdentifier("call.followUp")
-                                .disabled(draft.disposition == "Do not contact")
+                            Toggle("Schedule a follow-up",isOn:$follow.animation().trackingSelection("Schedule a follow-up")).accessibilityIdentifier("call.followUp")
+                                .disabled(draft.disposition == "Do not contact").withCustomInstrumentationConfig(.useControlName("Schedule a follow-up"), .doNotReportStateVariable)
                             if follow {
-                                TextField("Next action",text:$next.title).accessibilityIdentifier("call.nextAction")
-                                DatePicker("Remind me",selection:$next.dueAt)
+                                TextField("Next action",text:$next.title).trackInputFocus("Focus follow-up title").accessibilityIdentifier("call.nextAction")
+                                DatePicker("Remind me",selection:$next.dueAt.trackingSelection("Remind me")).withCustomInstrumentationConfig(.useControlName("Remind me"), .doNotReportStateVariable)
                             }
                         } footer: { if follow { Text(session.preferences.timezone) } }
                     }
@@ -126,7 +130,7 @@ struct CommentForm: View {
         Form {
             EntryIdentity(lead:lead)
             Section("Comment") {
-                TextField("Add a comment",text:$notes,axis:.vertical).lineLimit(3...8)
+                TextField("Add a comment",text:$notes,axis:.vertical).trackInputFocus("Focus comment").lineLimit(3...8)
             }
         }.navigationTitle("Add comment")
         .onValueChange(of:notes) { _ in key = UUID() }
@@ -146,18 +150,18 @@ struct ReminderForm: View {
         Form {
             if let id = leadID, let lead = store.lead(id) { EntryIdentity(lead:lead) }
             Section("Reminder") {
-                TextField("What do you need to do?",text:$draft.title,axis:.vertical)
-                Picker("Task type",selection:$draft.kind) {
+                TextField("What do you need to do?",text:$draft.title,axis:.vertical).trackInputFocus("Focus reminder title")
+                Picker("Task type",selection:$draft.kind.trackingSelection("Task type")) {
                     if leadID.flatMap({store.lead($0)})?.canContact != false {
                         Text("Outreach").tag("outreach")
                     }
                     Text("Administrative").tag("administrative")
-                }
+                }.withCustomInstrumentationConfig(.useControlName("Task type"), .doNotReportStateVariable)
                 if leadID == nil { Label("Private reminder",systemImage:"lock").font(.footnote).foregroundStyle(.secondary) }
             }
             Section {
-                DatePicker("Date",selection:$draft.dueAt,displayedComponents:.date).datePickerStyle(.graphical)
-                DatePicker("Time",selection:$draft.dueAt,displayedComponents:.hourAndMinute)
+                DatePicker("Date",selection:$draft.dueAt.trackingSelection("Date"),displayedComponents:.date).datePickerStyle(.graphical).withCustomInstrumentationConfig(.useControlName("Date"), .doNotReportStateVariable)
+                DatePicker("Time",selection:$draft.dueAt.trackingSelection("Time"),displayedComponents:.hourAndMinute).withCustomInstrumentationConfig(.useControlName("Time"), .doNotReportStateVariable)
             } header: { Text("Due date") } footer: { Text(session.preferences.timezone) }
         }.navigationTitle("New reminder")
         .environment(\.timeZone,TimeZone(identifier:session.preferences.timezone) ?? .current)
@@ -176,7 +180,6 @@ struct ReminderForm: View {
 struct EnquiryForm: View {
     @State private var draft = RepEnquiryDraft()
     @State private var key = UUID()
-    @State private var extra = false
     @State private var customText: [String:String] = [:]
     @EnvironmentObject private var store: RepStore
     @EnvironmentObject private var session: AppSession
@@ -210,30 +213,30 @@ struct EnquiryForm: View {
         Form {
             Section("Contact") {
                 if visible("name") { LabeledContent(label("name","Name")) {
-                    TextField("Name",text:$draft.name).textContentType(.name).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.name")
+                    TextField("Name",text:$draft.name).trackInputFocus("Focus enquiry name").textContentType(.name).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.name")
                 } }
                 if visible("company") { LabeledContent(label("company","Company")) {
-                    TextField("Company",text:$draft.company).textContentType(.organizationName).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.company")
+                    TextField("Company",text:$draft.company).trackInputFocus("Focus enquiry company").textContentType(.organizationName).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.company")
                 } }
                 LabeledContent(label("phone","Phone")) {
-                    TextField("Required",text:$draft.phone).keyboardType(.phonePad).textContentType(.telephoneNumber)
+                    TextField("Required",text:$draft.phone).trackInputFocus("Focus enquiry phone").keyboardType(.phonePad).textContentType(.telephoneNumber)
                         .multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.phone")
                 }
                 if visible("email") { LabeledContent(label("email","Email")) {
-                    TextField("Email",text:$draft.email).keyboardType(.emailAddress).textContentType(.emailAddress)
+                    TextField("Email",text:$draft.email).trackInputFocus("Focus enquiry email").keyboardType(.emailAddress).textContentType(.emailAddress)
                         .autocorrectionDisabled().textInputAutocapitalization(.never).multilineTextAlignment(.trailing)
                 } }
             }
             Section("Enquiry") {
-                if visible("source") { Picker(label("source","Source"),selection:$draft.source) {
+                if visible("source") { Picker(label("source","Source"),selection:$draft.source.trackingSelection("Choose enquiry source")) {
                     ForEach(store.fields["source"] ?? [],id:\.self) { Text($0) }
-                } }
-                DatePicker(label("enquiryDate","Date received"),selection:$draft.enquiryDate,displayedComponents:.date)
-                DisclosureGroup("Additional fields",isExpanded:$extra) {
-                    if visible("countryCode") { Picker(label("countryCode","Country code"),selection:$draft.countryCode) {
+                }.withCustomInstrumentationConfig(.useControlName("Choose enquiry source"), .doNotReportStateVariable) }
+                DatePicker(label("enquiryDate","Date received"),selection:$draft.enquiryDate.trackingSelection("Choose enquiry date"),displayedComponents:.date).withCustomInstrumentationConfig(.useControlName("Choose enquiry date"), .doNotReportStateVariable)
+                TrackedDisclosure("Toggle additional enquiry fields", title: Text("Additional fields")) {
+                    if visible("countryCode") { Picker(label("countryCode","Country code"),selection:$draft.countryCode.trackingSelection("Choose country code")) {
                         ForEach(store.fields["countryCode"] ?? [],id:\.self) { Text($0) }
-                    } }
-                    if visible("initialDiscussion") { TextField(label("initialDiscussion","Enquiry notes"),text:$draft.notes,axis:.vertical).lineLimit(2...6) }
+                    }.withCustomInstrumentationConfig(.useControlName("Choose country code"), .doNotReportStateVariable) }
+                    if visible("initialDiscussion") { TextField(label("initialDiscussion","Enquiry notes"),text:$draft.notes,axis:.vertical).trackInputFocus("Focus enquiry notes").lineLimit(2...6) }
                 }
             }
             if !custom.isEmpty {
@@ -243,18 +246,18 @@ struct EnquiryForm: View {
                         let text = Binding(get:{ customText[field.id,default:""] },set:{ customText[field.id] = $0 })
                         switch field.type {
                         case "checkbox":
-                            Toggle(fieldName,isOn:Binding(get:{ text.wrappedValue == "true" },set:{ text.wrappedValue = $0 ? "true" : "false" }))
+                            Toggle(fieldName,isOn:Binding(get:{ text.wrappedValue == "true" },set:{ text.wrappedValue = $0 ? "true" : "false" }).trackingSelection("Change custom switch")).withCustomInstrumentationConfig(.useControlName("Change custom switch"), .doNotReportStateVariable)
                         case "select":
-                            Picker(fieldName,selection:text) {
+                            Picker(fieldName,selection:text.trackingSelection("Choose custom option")) {
                                 Text("Choose").tag("")
                                 ForEach(field.options,id:\.self) { Text($0) }
-                            }
+                            }.withCustomInstrumentationConfig(.useControlName("Choose custom option"), .doNotReportStateVariable)
                         case "number":
-                            TextField(fieldName,text:text).keyboardType(.numbersAndPunctuation)
+                            TextField(fieldName,text:text).trackInputFocus("Focus custom number").keyboardType(.numbersAndPunctuation)
                         case "date":
-                            LabeledContent(fieldName) { TextField("YYYY-MM-DD",text:text).multilineTextAlignment(.trailing).autocorrectionDisabled() }
+                            LabeledContent(fieldName) { TextField("YYYY-MM-DD",text:text).trackInputFocus("Focus custom date").multilineTextAlignment(.trailing).autocorrectionDisabled() }
                         default:
-                            TextField(fieldName,text:text,axis:field.type == "textarea" ? .vertical : .horizontal)
+                            TextField(fieldName,text:text,axis:field.type == "textarea" ? .vertical : .horizontal).trackInputFocus("Focus custom text")
                         }
                     }
                 }
@@ -294,10 +297,10 @@ struct TaskChangeForm: View {
         Form {
             Section { Text(change.task.title).font(.headline) }
             if change.reschedule {
-                Section { DatePicker("Due date",selection:$dueAt) } footer: { Text(session.preferences.timezone) }
+                Section { DatePicker("Due date",selection:$dueAt.trackingSelection("Due date")).withCustomInstrumentationConfig(.useControlName("Due date"), .doNotReportStateVariable) } footer: { Text(session.preferences.timezone) }
             }
             Section("Comment") {
-                TextField("Explain the change",text:$comment,axis:.vertical).lineLimit(2...6)
+                TextField("Explain the change",text:$comment,axis:.vertical).trackInputFocus("Focus task change comment").lineLimit(2...6)
             }
         }
         .environment(\.timeZone,TimeZone(identifier:session.preferences.timezone) ?? .current)

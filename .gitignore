@@ -20,4 +20,14 @@ dist/
 xcuserdata/
 DerivedData/
 *.xcuserstate
+*.xcarchive/
+*.xcresult/
+*.ipa
+*.p12
+*.mobileprovision
 SalesDrone/GoogleService-Info.plist
+
+# Dynatrace SwiftUI build tool, transient sources and diagnostics
+.dynatrace/
+dynatrace_instrumented/
+*.swift.orig

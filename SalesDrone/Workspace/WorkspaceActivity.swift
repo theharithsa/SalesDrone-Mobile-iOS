@@ -1,3 +1,4 @@
+import Dynatrace
 import Charts
 import SwiftUI
 
@@ -76,8 +77,9 @@ struct WorkspaceInsights: View {
                     if let brief { Text(brief) }
                     if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                     Button {
+                        MobileTelemetry.action("Generate activity brief")
                         Task { await generate(snapshot, calls: calls) }
-                    } label: { Label(busy ? "Preparing brief…" : "Get outreach brief", systemImage: "text.alignleft") }.disabled(busy)
+                    } label: { Label(busy ? "Preparing brief…" : "Get outreach brief", systemImage: "text.alignleft") }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Generate activity brief"))
                 }
             }.padding(.horizontal, 24).padding(.vertical, 12)
         }
@@ -137,10 +139,10 @@ struct WorkspaceTeam: View {
         .navigationTitle("Team")
         .toolbar {
             Menu {
-                Picker("Date range", selection: $range) {
+                Picker("Date range", selection: $range.trackingSelection("Date range")) {
                     ForEach([7, 30, 90], id: \.self) { Text("Last \($0) days").tag($0) }
-                }
-            } label: { Label("Date range", systemImage: "calendar") }
+                }.withCustomInstrumentationConfig(.useControlName("Date range"), .doNotReportStateVariable)
+            } label: { Label("Date range", systemImage: "calendar") }.withCustomInstrumentationConfig(.useControlName("Date range"))
         }
     }
 
@@ -194,13 +196,18 @@ struct InboxView: View {
             if session.mode == .demo {
                 let notices = demo
                 if notices.isEmpty { Text("You’re all caught up.").foregroundStyle(.secondary) }
-                ForEach(notices) { notice in row(notice) }
+                ForEach(notices) { notice in
+                    row(notice)
+                }
             } else {
                 WorkspacePages(path: "/notifications", revision: revision, empty: "You’re all caught up.") { (notice: WorkspaceNotice) in row(notice) }
             }
             if let error { Text(error).foregroundStyle(.secondary) }
         }.listStyle(.plain).navigationTitle("Inbox")
-        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") {
+            MobileTelemetry.action("Done")
+            dismiss()
+        }.withCustomInstrumentationConfig(.useControlName("Done")) } }
     }
 
     private var demo: [WorkspaceNotice] {
@@ -211,6 +218,7 @@ struct InboxView: View {
 
     private func row(_ notice: WorkspaceNotice) -> some View {
         Button {
+            MobileTelemetry.action("Open notification")
             Task { await mark(notice) }
         } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -225,7 +233,7 @@ struct InboxView: View {
                 }
             }.padding(.vertical, 6)
         }.buttonStyle(.plain).disabled(saving)
-        .accessibilityHint(notice.readAt == nil ? "Mark as read" : "Mark as unread")
+        .accessibilityHint(notice.readAt == nil ? "Mark as read" : "Mark as unread").withCustomInstrumentationConfig(.useControlName("Open notification"))
     }
 
     private func mark(_ notice: WorkspaceNotice) async {
