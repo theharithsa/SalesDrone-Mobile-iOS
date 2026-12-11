@@ -28,3 +28,18 @@ not required. Symlink tests skip only when the platform denies or lacks symlink
 creation; path, collision and lock tests still run. Missing review commits produce
 a warning when Git history is available; fetch history or review and refresh the
 continuation. Source archives can validate without Git history.
+
+## iPhone compatibility
+
+The iOS 16 deployment target compiled in the arm64 Release build. Simulator testing of the compatibility change on 11 December 2026 covered these combinations. The test runs used the offline demo and isolated API fixtures.
+
+| Simulator | iOS | Result |
+| --- | --- | --- |
+| iPhone 15 | 17.5 and 27.2 | All 22 tests passed on each runtime |
+| iPhone 16 | 18.6 and 27.2 | All 22 tests passed on each runtime |
+| iPhone 15 Plus, 15 Pro, 15 Pro Max | 27.2 | Workspace and Inbox UI check passed on each model |
+| iPhone 16 Plus, 16 Pro, 16 Pro Max, 16e | 27.2 | Workspace and Inbox UI check passed on each model |
+
+All 95 test executions passed with zero skips. For per-device checks and commands, see the [evidence ledger](../qa/evidence.json). To repeat the checks, choose a compatible simulator in the [Xcode project](../SalesDrone.xcodeproj) and use **Product → Test**.
+
+The iOS 16.4 baseline requires a compatible test device such as iPhone 14. Xcode 27.2 on the development Mac starts simulator support at iOS 17. A hosted macOS 15 runner with Xcode 26.3 also tried to install iOS 16.4, but its catalog did not supply the runtime and Apple’s historical disk image required sign-in. App execution on iOS 16 remains unverified. [Hosted baseline attempt](https://github.com/theharithsa/SalesDrone-Mobile-iOS/actions/runs/48842835899/job/150187150818)

@@ -8,7 +8,7 @@ Open [SalesDrone.xcodeproj](SalesDrone.xcodeproj), select the **SalesDrone** sch
 
 ## Test on iPhone 15 and 16
 
-In Xcode, open **Settings → Components** to install an iOS simulator runtime. In Device Hub, add an iPhone simulator for that runtime, choose it in the SalesDrone scheme, and select **Product → Test**. The demo and automated tests run without a Firebase configuration file.
+The [tested device matrix](docs/testing.md#iphone-compatibility) includes the base, Plus, Pro and Pro Max models in both families and the iPhone 16e. In Xcode, open **Settings → Components** to install an iOS simulator runtime. In Device Hub, add an iPhone simulator for that runtime, choose it in the SalesDrone scheme, and select **Product → Test**. The demo and automated tests run without a Firebase configuration file.
 
 | Model | Earliest compatible iOS |
 | --- | --- |
