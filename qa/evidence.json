@@ -472,6 +472,42 @@
       "observedAt": "2026-12-11T20:15:03Z",
       "environment": "iPhone Duo, iOS 27.2, Xcode 27.2, closed outer display. All 30 unit/API and UI tests passed with zero skips. The callback test also passed three consecutive focused repetitions.",
       "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-public-source-classic",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "xcodebuild build-for-testing, then test-without-building using the SalesDrone xctestrun and the selected simulator with ReleaseCapture excluded.",
+      "observedAt": "2026-12-11T21:04:05Z",
+      "environment": "iPhone 15 Pro on iOS 17.5, Xcode 27.2. Fresh build of the public source with isolated fixtures and no Firebase registration. All 30 tests passed with zero skips.",
+      "artifact": "docs/testing.md#public-source-check"
+    },
+    {
+      "id": "ios-1-0-public-source-air",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "xcodebuild build-for-testing, then test-without-building using the SalesDrone xctestrun and the selected simulator with ReleaseCapture excluded.",
+      "observedAt": "2026-12-11T21:07:19Z",
+      "environment": "iPhone Air on iOS 27.2, Xcode 27.2. Fresh build of the public source with isolated fixtures and no Firebase registration. All 30 tests passed with zero skips.",
+      "artifact": "docs/testing.md#public-source-check"
+    },
+    {
+      "id": "ios-1-0-public-source-archive",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "xcodebuild archive -scheme SalesDrone -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO, followed by archive, bundle and architecture verification.",
+      "observedAt": "2026-12-11T21:03:34Z",
+      "environment": "Xcode 27.2, iPhoneOS arm64, 1.0 (1), minimum iOS 16.0. Compiled assets, privacy manifest and Dynatrace framework present. This unsigned device archive contains no private Firebase configuration.",
+      "artifact": "docs/testing.md#public-source-check"
+    },
+    {
+      "id": "ios-1-0-public-source-site",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "Build the preview using scripts/build_public_docs.py, then use Playwright with Chromium and WebKit for the landing, demo, settings, comparison and privacy paths.",
+      "observedAt": "2026-12-11T21:03:50Z",
+      "environment": "Both engines passed at widths 320, 390, 1024 and 1440. Tested light and dark appearance, video playback with three caption cues, narrow layout, recovery and keyboard navigation.",
+      "artifact": "docs/testing.md#public-source-check"
     }
   ],
   "limits": [

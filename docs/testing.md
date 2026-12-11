@@ -31,6 +31,12 @@ continuation. Source archives can validate without Git history.
 
 ## iPhone compatibility
 
+### Public source check
+
+On 12 December 2026, Xcode 27.2 built the [candidate source](https://github.com/theharithsa/SalesDrone-Mobile-iOS/commit/3198552776d604f53dff3030adb96e23d96e3087) without the private Firebase registration. All 30 unit, API and UI tests passed on **iPhone 15 Pro (iOS 17.5)** and again on **iPhone Air (iOS 27.2)** with zero skips. Both ran the same simulator build using fictional data. The device archive contained the arm64 executable, compiled icon, privacy manifest and Dynatrace framework and declared iOS 16.0 as its minimum version. This archive was unsigned.
+
+The public landing-page preview also passed on Chromium and WebKit at widths of 320, 390, 1024 and 1440 pixels. The walkthrough checked light and dark screenshots, keyboard access, playback and captions, the web comparison link and the privacy guide. The test Mac keeps the Xcode result bundles and browser logs under `~/Library/Caches/SalesDrone/Release-1.0-QA/source-3198552/`.
+
 ### Release candidate matrix
 
 On 12 December 2026, we tested SalesDrone 1.0 (1) on 19 device and OS combinations using Xcode 27.2 (27B52), the offline demo and isolated API fixtures. The full suite contains 24 unit and API tests plus six UI tests covering lead edits, archive and restore, preferences, callback and follow-up persistence, search, workspace navigation and the bottom tabs. The focused UI test taps Today, Leads, Tasks, Workspace and Search by accessible name and verifies each destination.
