@@ -1,5 +1,16 @@
 import XCTest
 
+extension XCUIApplication {
+    // iPhone Duo exposes the same native tab destinations as side toolbar buttons.
+    func destinationTab(_ title: String) -> XCUIElement {
+        let containers = descendants(matching: .any).matching(NSPredicate(
+            format: "elementType IN %@",
+            [XCUIElement.ElementType.tabBar.rawValue, XCUIElement.ElementType.toolbar.rawValue]
+        ))
+        return containers.buttons[title]
+    }
+}
+
 @MainActor
 final class SalesDroneUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -13,6 +24,20 @@ final class SalesDroneUITests: XCTestCase {
         XCTAssertTrue(app.buttons["today.nextCall"].waitForExistence(timeout: 8))
     }
 
+    func testIconOnlyTabsKeepAccessibleNamesAndNavigate() {
+        for title in ["Today", "Leads", "Tasks", "Workspace", "Search"] {
+            let button = app.destinationTab(title)
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "Missing tab named " + title)
+            XCTAssertEqual(button.label, title)
+            button.tap()
+            if title == "Search" {
+                XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 5))
+            } else {
+                XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 5))
+            }
+        }
+    }
+
     func testCallbackAndFollowUpSurviveRelaunch() throws {
         let title = "Proposal review " + UUID().uuidString.prefix(6)
         app.buttons["today.nextCall"].tap()
@@ -24,12 +49,18 @@ final class SalesDroneUITests: XCTestCase {
         let next = app.textFields["call.nextAction"]
         XCTAssertTrue(next.waitForExistence(timeout: 3))
         next.tap()
-        next.typeText(title)
-        app.buttons["rep.save"].tap()
-        XCTAssertTrue(app.buttons["lead.logCall"].waitForExistence(timeout: 5))
+        next.typeText(title + "\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        let save = app.buttons["rep.save"]
+        if !save.wait(for: \.isHittable, toEqual: true, timeout: 2) {
+            app.collectionViews.containing(.textField, identifier: "call.nextAction").firstMatch.swipeDown()
+        }
+        XCTAssertTrue(save.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5), "The call form should close after saving")
         app.terminate()
         app.launch()
-        let tasks = app.tabBars.buttons["Tasks"]
+        let tasks = app.destinationTab("Tasks")
         XCTAssertTrue(tasks.waitForExistence(timeout: 8))
         tasks.tap()
         let saved = app.staticTexts[title]
@@ -38,7 +69,7 @@ final class SalesDroneUITests: XCTestCase {
     }
 
     func testNewEnquiryCanBeFoundInSearch() throws {
-        app.tabBars.buttons["Leads"].tap()
+        app.destinationTab("Leads").tap()
         app.buttons["leads.new"].tap()
         let name = app.textFields["enquiry.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
@@ -52,7 +83,7 @@ final class SalesDroneUITests: XCTestCase {
         phone.typeText("2025550173")
         app.buttons["rep.save"].tap()
         XCTAssertTrue(app.buttons["leads.new"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Search"].tap()
+        app.destinationTab("Search").tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -65,12 +96,12 @@ final class SalesDroneUITests: XCTestCase {
     }
 
     func testWorkspaceModulesAndInboxOpen() throws {
-        app.tabBars.buttons["Workspace"].tap()
+        app.destinationTab("Workspace").tap()
         let team = app.buttons["Team"]
         XCTAssertTrue(team.waitForExistence(timeout: 5))
         team.tap()
         XCTAssertTrue(app.navigationBars["Team"].waitForExistence(timeout: 5))
-        app.tabBars.buttons["Today"].tap()
+        app.destinationTab("Today").tap()
         app.buttons["Inbox"].tap()
         XCTAssertTrue(app.navigationBars["Inbox"].waitForExistence(timeout: 5))
     }

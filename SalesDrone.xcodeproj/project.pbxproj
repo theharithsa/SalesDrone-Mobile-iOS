@@ -11,6 +11,7 @@
 		5ABFF5980851905139F4FACD /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5305A07A21A2D43F02324703 /* FirebaseCore */; };
 		90409310405F937AB96536EC /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 603313338C89AC493269FB4D /* ZIPFoundation */; };
 		96C7C181F432AA39A2A9E27E /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 6B2AC71C2CC4E34F5E31D115 /* FirebaseAuth */; };
+		ABCA7332515F4229B509F817 /* Dynatrace in Frameworks */ = {isa = PBXBuildFile; productRef = 283D1743EAF34E82AF585503 /* Dynatrace */; };
 		C2B009278E32684C698B2C61 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 106BC96BADF8882DE1EED3D2 /* FirebaseAppCheck */; };
 /* End PBXBuildFile section */
 
@@ -80,6 +81,7 @@
 				5ABFF5980851905139F4FACD /* FirebaseCore in Frameworks */,
 				C2B009278E32684C698B2C61 /* FirebaseAppCheck in Frameworks */,
 				097381629F0A92600A449134 /* GoogleSignIn in Frameworks */,
+				ABCA7332515F4229B509F817 /* Dynatrace in Frameworks */,
 				90409310405F937AB96536EC /* ZIPFoundation in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -148,6 +150,7 @@
 			buildConfigurationList = 0CC1CD2D47848143262705F8 /* Build configuration list for PBXNativeTarget "SalesDrone" */;
 			buildPhases = (
 				49291959983FAF891C25F6EB /* Sources */,
+				7888344F507FE231FF20DDF5 /* Dynatrace Instrumentation */,
 				B37374EA3318CC2C340FE193 /* Frameworks */,
 				B64191B18FBC2340DDECB41B /* Resources */,
 			);
@@ -164,6 +167,7 @@
 				5305A07A21A2D43F02324703 /* FirebaseCore */,
 				106BC96BADF8882DE1EED3D2 /* FirebaseAppCheck */,
 				A5F0D03883008FF113C55130 /* GoogleSignIn */,
+				283D1743EAF34E82AF585503 /* Dynatrace */,
 				603313338C89AC493269FB4D /* ZIPFoundation */,
 			);
 			productName = SalesDrone;
@@ -213,6 +217,7 @@
 			packageReferences = (
 				AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 				B435B891A10E56322DE87A27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */,
+				AC082EA59B69421293FEF292 /* XCRemoteSwiftPackageReference "swift-mobile-sdk" */,
 				2813C5FE7D7CD5012D308F53 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -250,6 +255,24 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		7888344F507FE231FF20DDF5 /* Dynatrace Instrumentation */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Dynatrace Instrumentation";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/bin/sh \"$SRCROOT/scripts/instrument-swiftui.sh\" messages";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0640FDC4BF139FC265AB27C4 /* Sources */ = {
@@ -296,6 +319,8 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/SalesDrone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) *.swift.orig";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
@@ -446,6 +471,8 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/SalesDrone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) *.swift.orig";
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.business";
@@ -555,6 +582,14 @@
 				version = 13.3.0;
 			};
 		};
+		AC082EA59B69421293FEF292 /* XCRemoteSwiftPackageReference "swift-mobile-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Dynatrace/swift-mobile-sdk.git";
+			requirement = {
+				kind = exactVersion;
+				version = 8.351.1;
+			};
+		};
 		B435B891A10E56322DE87A27 /* XCRemoteSwiftPackageReference "GoogleSignIn-iOS" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/google/GoogleSignIn-iOS.git";
@@ -570,6 +605,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAppCheck;
+		};
+		283D1743EAF34E82AF585503 /* Dynatrace */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC082EA59B69421293FEF292 /* XCRemoteSwiftPackageReference "swift-mobile-sdk" */;
+			productName = Dynatrace;
 		};
 		5305A07A21A2D43F02324703 /* FirebaseCore */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -31,6 +31,51 @@ continuation. Source archives can validate without Git history.
 
 ## iPhone compatibility
 
+### Public source check
+
+On 12 December 2026, Xcode 27.2 built the [candidate source](https://github.com/theharithsa/SalesDrone-Mobile-iOS/commit/3198552776d604f53dff3030adb96e23d96e3087) without the private Firebase registration. All 30 unit, API and UI tests passed on **iPhone 15 Pro (iOS 17.5)** and again on **iPhone Air (iOS 27.2)** with zero skips. Both ran the same simulator build using fictional data. The device archive contained the arm64 executable, compiled icon, privacy manifest and Dynatrace framework and declared iOS 16.0 as its minimum version. This archive was unsigned.
+
+The public landing-page preview also passed on Chromium and WebKit at widths of 320, 390, 1024 and 1440 pixels. The walkthrough checked light and dark screenshots, keyboard access, playback and captions, the web comparison link and the privacy guide. The test Mac keeps the Xcode result bundles and browser logs under `~/Library/Caches/SalesDrone/Release-1.0-QA/source-3198552/`.
+
+### Release candidate matrix
+
+On 12 December 2026, we tested SalesDrone 1.0 (1) on 19 device and OS combinations using Xcode 27.2 (27B52), the offline demo and isolated API fixtures. The full suite contains 24 unit and API tests plus six UI tests covering lead edits, archive and restore, preferences, callback and follow-up persistence, search, workspace navigation and the bottom tabs. The focused UI test taps Today, Leads, Tasks, Workspace and Search by accessible name and verifies each destination.
+
+| Simulator | iOS tested with all 30 tests | iOS tested with the focused navigation test |
+| --- | --- | --- |
+| iPhone 15 Pro | 17.5 | 27.2 |
+| iPhone 15 Pro Max | 27.2 | 17.5 |
+| iPhone 16 | 18.6 | — |
+| iPhone 16 Plus, 16 Pro, 16 Pro Max, 16e | — | 18.6 on each |
+| iPhone Air | 27.2 | 26.0 and 27.2 |
+| iPhone 17 | 26.0 | 27.2 |
+| iPhone 17 Pro, 17 Pro Max, 17e | — | 27.2 on each |
+| iPhone 18 Pro, 18 Pro Max | — | 27.2 on each |
+| iPhone Duo | 27.2 (follow-up) | 27.2 (closed and open displays) |
+
+The first pass recorded 163 passes, one failure and zero skips across 164 test executions. All five full suites passed. On iPhone Duo, the focused test looked for Today inside a tab bar. The accessibility hierarchy placed the five buttons in a toolbar. Once the test recognized that native presentation, the five-destination check passed on Duo in both closed and open positions, iPhone Air on iOS 27.2, and iPhone 15 on iOS 17.5. These four follow-up executions completed with zero skips.
+
+Two additional full runs on the closed Duo each recorded 29 passes, one failure and zero skips. The callback persistence test attempted to tap Save while the keyboard was open, reported an invalid hit point and relaunched without saving the task. Submitting the field with Return and checking for form dismissal passed focused callback runs on Duo and Air with iOS 27.2 and iPhone 15 Pro with iOS 17.5. In the second full run, Save was still out of reach when XCTest checked it.
+
+The final callback test waits for keyboard dismissal, scrolls the form when needed, and checks Save is hittable before tapping it. The generated task survived relaunch in three consecutive repetitions on the closed Duo. The same check also passed on Air with iOS 27.2 and iPhone 15 Pro with iOS 17.5. The final closed-Duo run passed all 30 tests with zero skips and no runtime warnings.
+
+The iPhone 17 on iOS 26.0 also logged a UIKit view-hierarchy warning when opening the archived lead’s action menu. Its restore assertion passed.
+
+The original per-device Xcode result bundles and runner summaries are in `~/Library/Caches/SalesDrone/Release-1.0-QA/runs-final/` on the test Mac. Corrected-test receipts are in `runs-final/follow-ups/` and `checks-final/` under the same cache. The run used `build-for-testing` once followed by `test-without-building` on each simulator. The full runs excluded the screenshot capture harness.
+
+On a separate iPhone Air simulator running iOS 27.2, an XCUITest opened **Settings → Appearance → Liquid Glass**, moved the system slider to 0% and 100%, and returned to Today after each change. The bottom bar changed with the system preference. Rows 500 through 1599 of the two 1260 × 2736 screenshots matched pixel for pixel, confirming the central content stayed the same. The test passed. [System glass comparison](../design/ios/release-1.0/glass-appearance.png) · [Tab bars across iOS versions](../design/ios/release-1.0/tab-bars.png)
+
+To repeat a full run, choose a simulator from `xcrun simctl list devices available`, set `UDID` to its identifier and set `RESULT` to a new path ending in `.xcresult`. Add `-only-testing:SalesDroneUITests/SalesDroneUITests/testIconOnlyTabsKeepAccessibleNamesAndNavigate` to the test command for a focused run.
+
+```sh
+xcodebuild test -project SalesDrone.xcodeproj -scheme SalesDrone \
+  -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
+  -resultBundlePath "$RESULT"
+xcrun xcresulttool get test-results summary --path "$RESULT"
+```
+
+### Earlier compatibility checks
+
 The iOS 16 deployment target compiled in the arm64 Release build. Simulator testing of the compatibility change on 11 December 2026 covered these combinations. The test runs used the offline demo and isolated API fixtures.
 
 | Simulator | iOS | Result |
@@ -43,3 +88,9 @@ The iOS 16 deployment target compiled in the arm64 Release build. Simulator test
 All 95 test executions passed with zero skips. For per-device checks and commands, see the [evidence ledger](../qa/evidence.json). To repeat the checks, choose a compatible simulator in the [Xcode project](../SalesDrone.xcodeproj) and use **Product → Test**.
 
 The iOS 16.4 baseline requires a compatible test device such as iPhone 14. Xcode 27.2 on the development Mac starts simulator support at iOS 17. A hosted macOS 15 runner with Xcode 26.3 also tried to install iOS 16.4, but its catalog did not supply the runtime and Apple’s historical disk image required sign-in. App execution on iOS 16 remains unverified. [Hosted baseline attempt](https://github.com/theharithsa/SalesDrone-Mobile-iOS/actions/runs/48842835899/job/150187150818)
+
+## Dynatrace mobile verification
+
+The instrumented app passed all 29 Xcode tests on iPhone 15 with iOS 17.5 and iPhone 16 with iOS 18.6. Each run included 24 unit and API tests and five UI tests. The unsigned Release device build retained the iOS 16.0 deployment target. The generated-source audit checked the named app handlers against the SwiftUI instrumentor report. [Interaction coverage](ios-interaction-coverage.md)
+
+Separate Grail checks verified a mobile business event against a backend span, the names of nine consecutive actions, a reserved QA email tag and a repeated sequence after consent withdrawal. [Tenant receipts](observability.md#verified-in-the-tenant)

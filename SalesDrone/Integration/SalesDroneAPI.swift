@@ -82,13 +82,16 @@ final class SalesDroneAPI {
 
     private let baseURL: URL
     private let session: URLSession
+    private let telemetry: MobileAPITelemetry
     private let authorize: @MainActor (Bool) async throws -> APIAuthorization
     private let validateSession: @MainActor () throws -> Void
 
     init(baseURL: URL, configuration: URLSessionConfiguration = .ephemeral,
+         telemetry: MobileAPITelemetry = .live,
          validateSession: @escaping @MainActor () throws -> Void = {},
          authorize: @escaping @MainActor (Bool) async throws -> APIAuthorization) {
         self.baseURL = baseURL
+        self.telemetry = telemetry
         self.validateSession = validateSession
         self.authorize = authorize
         configuration.httpCookieStorage = nil
@@ -194,25 +197,46 @@ final class SalesDroneAPI {
         if bytes != nil { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
         if let key { request.setValue(key.uuidString, forHTTPHeaderField: "Idempotency-Key") }
 
+        let operation = MobileAPITelemetry.operation(method: method, path: path)
         for attempt in 0...1 {
             try Task.checkCancellation()
             try await validateSession()
             let tokens = try await authorize(attempt > 0)
-            try await validateSession()
-            request.setValue("Bearer " + tokens.idToken, forHTTPHeaderField: "Authorization")
-            request.setValue(tokens.appCheckToken, forHTTPHeaderField: "X-Firebase-AppCheck")
-            let (data, response) = try await session.data(for: request)
+            let observation = try await MainActor.run {
+                try validateSession()
+                return telemetry.begin(operation)
+            }
+            var attemptRequest = request
+            attemptRequest.setValue("Bearer " + tokens.idToken, forHTTPHeaderField: "Authorization")
+            attemptRequest.setValue(tokens.appCheckToken, forHTTPHeaderField: "X-Firebase-AppCheck")
+            if let trace = observation?.trace {
+                attemptRequest.setValue(trace.traceparent, forHTTPHeaderField: "traceparent")
+                attemptRequest.setValue(trace.tracestate, forHTTPHeaderField: "tracestate")
+            }
+            let (data, response) = try await session.data(for: attemptRequest)
             try Task.checkCancellation()
-            try await validateSession()
             guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-            if (200..<300).contains(http.statusCode) { return data }
+            if (200..<300).contains(http.statusCode) {
+                try await MainActor.run {
+                    try validateSession()
+                    telemetry.finish(observation, status: http.statusCode, attempt: attempt + 1)
+                }
+                return data
+            }
             let failure = try? JSONDecoder().decode(ErrorEnvelope.self, from: data).error
             let error = APIError(status: http.statusCode, code: failure?.code ?? "HTTP_ERROR",
                                  message: failure?.message ?? "The SalesDrone service is unavailable. Please try again.")
             // Authentication middleware rejects these before executing the route. A network
             // or application error on a write must return to the caller with its original key.
-            if attempt == 0 && ((error.status == 401 && error.code == "UNAUTHENTICATED") ||
-                                 (error.status == 403 && error.code == "APP_CHECK")) { continue }
+            let retry = attempt == 0 && ((error.status == 401 && error.code == "UNAUTHENTICATED") ||
+                                         (error.status == 403 && error.code == "APP_CHECK"))
+            try await MainActor.run {
+                try validateSession()
+                if !retry {
+                    telemetry.finish(observation, status: http.statusCode, attempt: attempt + 1, errorCode: error.code)
+                }
+            }
+            if retry { continue }
             throw error
         }
         throw URLError(.userAuthenticationRequired)

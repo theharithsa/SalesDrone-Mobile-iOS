@@ -3,13 +3,30 @@ import SwiftUI
 enum AppTab: CaseIterable, Hashable {
     case today, leads, tasks, workspace, search
 
-    var label: Label<Text, Image> {
+    var selectionAction: StaticString {
         switch self {
-        case .today: Label("Today", systemImage: "calendar")
-        case .leads: Label("Leads", systemImage: "person.2")
-        case .tasks: Label("Tasks", systemImage: "checklist")
-        case .workspace: Label("Workspace", systemImage: "square.grid.2x2")
-        case .search: Label("Search", systemImage: "magnifyingglass")
+        case .today: "Select Today tab"
+        case .leads: "Select Leads tab"
+        case .tasks: "Select Tasks tab"
+        case .workspace: "Select Workspace tab"
+        case .search: "Select Search tab"
+        }
+    }
+
+    // Legacy tabItem gets the spoken label of an image-only tab from its underlying UIImage.
+    var legacyIcon: Image {
+        let image = UIImage(systemName: item.symbol) ?? UIImage()
+        image.accessibilityLabel = item.title
+        return Image(uiImage: image)
+    }
+
+    var item: (title: String, symbol: String) {
+        switch self {
+        case .today: (String(localized: "Today"), "calendar")
+        case .leads: (String(localized: "Leads"), "person.2")
+        case .tasks: (String(localized: "Tasks"), "checklist")
+        case .workspace: (String(localized: "Workspace"), "square.grid.2x2")
+        case .search: (String(localized: "Search"), "magnifyingglass")
         }
     }
 }
@@ -18,6 +35,29 @@ enum AppRoute: Hashable {
     case lead(String), book, files(String), journey(String), unavailable
     case settings, appearance, followUpPreferences, about
     case insights, assistant, hygiene, team, imports, report, archives, admin
+
+    // Value-based NavigationLinks are skipped by the SwiftUI instrumentor. Keep IDs out of names.
+    var selectionAction: StaticString {
+        switch self {
+        case .lead: "Open lead"
+        case .book: "Open lead book"
+        case .files: "Open lead files"
+        case .journey: "Open lead journey"
+        case .unavailable: "Open unavailable lead"
+        case .settings: "Open account settings"
+        case .appearance: "Open appearance settings"
+        case .followUpPreferences: "Open follow-up preferences"
+        case .about: "Open about SalesDrone"
+        case .insights: "Open workspace insights"
+        case .assistant: "Open lead assistant"
+        case .hygiene: "Open lead hygiene"
+        case .team: "Open team activity"
+        case .imports: "Open workspace imports"
+        case .report: "Open lead export"
+        case .archives: "Open archived leads"
+        case .admin: "Open workspace administration"
+        }
+    }
 }
 
 enum AppSheet: Identifiable, Hashable {
@@ -36,7 +76,22 @@ enum AppSheet: Identifiable, Hashable {
     func present(_ item: AppSheet) { sheet = item }
     func popToRoot() { paths[tab] = [] }
 
+    var tabSelection: Binding<AppTab> {
+        Binding(get: { self.tab }, set: { selected in
+            if self.tab != selected { MobileTelemetry.action(selected.selectionAction) }
+            self.tab = selected
+        })
+    }
+
     func path(for tab: AppTab) -> Binding<[AppRoute]> {
-        Binding(get: { self.paths[tab] ?? [] }, set: { self.paths[tab] = $0 })
+        Binding(get: { self.paths[tab] ?? [] }, set: { path in
+            let previousDepth = self.paths[tab]?.count ?? 0
+            if path.count > previousDepth, let destination = path.last {
+                MobileTelemetry.action(destination.selectionAction)
+            } else if path.count < previousDepth {
+                MobileTelemetry.action("Navigate back")
+            }
+            self.paths[tab] = path
+        })
     }
 }

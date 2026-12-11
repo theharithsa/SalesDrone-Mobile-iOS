@@ -23,4 +23,10 @@ Replace arguments with the actual architecture. The command creates a planned se
 
 ## SalesDrone for iPhone
 
-The [iOS service skill](service-salesdrone-ios/SKILL.md) owns the planned app. Use [iOS HIG Design](../.agents/skills/ios-hig-design/SKILL.md) for native screens and [dt-obs](../.agents/skills/dt-obs/SKILL.md) for the [mobile observability plan](../docs/observability.md).
+The [iOS service skill](service-salesdrone-ios/SKILL.md) covers the Xcode target, Firebase session and API client. Use [iOS HIG Design](../.agents/skills/ios-hig-design/SKILL.md) for native screens. For telemetry changes, start with the [SalesDrone signal contract](../docs/observability.md).
+
+| Task | Local skill |
+| --- | --- |
+| Change the iOS SDK dependency or its configuration | [dt-setup-ios](../.agents/skills/dt-setup-ios/SKILL.md) |
+| Verify mobile interactions, requests and sessions in Grail | [dt-obs-frontends](../.agents/skills/dt-obs-frontends/SKILL.md) |
+| Check client business events against backend OpenTelemetry traces | [dt-obs](../.agents/skills/dt-obs/SKILL.md) and [frontend/backend linking](../.agents/skills/dt-obs-frontends/references/frontend-backend-linking.md) |

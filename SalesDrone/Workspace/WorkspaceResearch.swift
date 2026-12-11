@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 private struct AssistantThread: Decodable, Identifiable {
@@ -42,7 +43,9 @@ struct WorkspaceAssistant: View {
                             UnavailableStateView("Ask about your leads", systemImage: "text.bubble", description: Text("Start a conversation or open one from History."))
                         }
                     }
-                    ForEach(messages) { item in message(item).id(item.id) }
+                    ForEach(messages) { item in
+                        message(item).id(item.id)
+                    }
                     if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                 }.padding(.horizontal, 22).padding(.vertical)
             }
@@ -50,10 +53,13 @@ struct WorkspaceAssistant: View {
         }
         .safeAreaInset(edge: .bottom) {
             HStack {
-                TextField("Ask about your leads", text: $question, axis: .vertical)
+                TextField("Ask about your leads", text: $question, axis: .vertical).trackInputFocus("Focus assistant question")
                     .lineLimit(1...4).disabled(sending)
-                Button { Task { await send() } } label: { Label("Send", systemImage: "arrow.up.circle.fill") }
-                    .labelStyle(.iconOnly).disabled(sending || pending != nil || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button {
+                    MobileTelemetry.action("Send")
+                    Task { await send() }
+                } label: { Label("Send", systemImage: "arrow.up.circle.fill") }
+                    .labelStyle(.iconOnly).disabled(sending || pending != nil || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).withCustomInstrumentationConfig(.useControlName("Send"))
             }
             .padding(.horizontal, 16).padding(.vertical, 12).background(.thinMaterial, in: Capsule())
             .padding(.horizontal, 16).padding(.bottom, 6)
@@ -61,25 +67,35 @@ struct WorkspaceAssistant: View {
         .navigationTitle("Lead Assistant")
         .toolbar {
             if session.mode == .live {
-                Button { showHistory = true } label: { Label("History", systemImage: "clock") }.disabled(sending)
+                Button {
+                    MobileTelemetry.action("History")
+                    showHistory = true
+                } label: { Label("History", systemImage: "clock") }.disabled(sending).withCustomInstrumentationConfig(.useControlName("History"))
             }
-            Button { reset() } label: { Label("New conversation", systemImage: "square.and.pencil") }.disabled(sending)
+            Button {
+                MobileTelemetry.action("New conversation")
+                reset()
+            } label: { Label("New conversation", systemImage: "square.and.pencil") }.disabled(sending).withCustomInstrumentationConfig(.useControlName("New conversation"))
         }
         .sheet(isPresented: $showHistory) {
             NavigationStack {
                 List {
                     WorkspacePages(path: "/lead-assistant/conversations", empty: "No conversations yet.") { (item: AssistantThread) in
                         Button {
+                            MobileTelemetry.action("Open conversation")
                             showHistory = false
                             reset()
                             thread = item.id
                         } label: {
                             if let date = workspaceDate(item.updatedAt) { Text(date.formatted(date: .abbreviated, time: .shortened)) }
                             else { Text("Conversation") }
-                        }
+                        }.withCustomInstrumentationConfig(.useControlName("Open conversation"))
                     }
                 }.navigationTitle("History")
-                .toolbar { Button("Done") { showHistory = false } }
+                .toolbar { Button("Done") {
+                    MobileTelemetry.action("Done")
+                    showHistory = false
+                }.withCustomInstrumentationConfig(.useControlName("Done")) }
             }
         }
         .task(id: thread) {
@@ -128,8 +144,9 @@ struct WorkspaceAssistant: View {
             if let answer = item.answer {
                 Text(answer.text).textSelection(.enabled)
                 if let sources = answer.sources, !sources.isEmpty {
-                    DisclosureGroup("Sources") {
-                        ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
+                    TrackedDisclosure("Toggle assistant sources", title: Text("Sources")) {
+                        ForEach(Array(sources.enumerated()), id: \.offset) { entry in
+                            let source = entry.element
                             if let id = source.leadId {
                                 NavigationLink(value: AppRoute.lead(id)) { Text(source.name ?? "Open lead") }
                                     .padding(.vertical, 4)
@@ -139,7 +156,10 @@ struct WorkspaceAssistant: View {
                 }
             } else if item.status == "Pending" {
                 if pending == item.id { ProgressView("Preparing answer…") }
-                else { Button("Check answer") { pending = item.id } }
+                else { Button("Check answer") {
+                    MobileTelemetry.action("Check answer")
+                    pending = item.id
+                }.withCustomInstrumentationConfig(.useControlName("Check answer")) }
             } else { Text(item.status).foregroundStyle(.secondary) }
         }
     }
@@ -223,19 +243,22 @@ struct WorkspaceHygiene: View {
                 }
                 Section("Findings") {
                     let missing = rep.leads.filter { $0.phone.isEmpty || $0.needsReview }
-                    DisclosureGroup("Missing details · \(missing.count)") {
+                    TrackedDisclosure("Toggle missing lead details", title: Text("Missing details · \(missing.count)")) {
                         ForEach(missing) { lead in NavigationLink(lead.name, value: AppRoute.lead(lead.id)) }
                     }
                     let duplicate = Dictionary(grouping: rep.leads.filter { !$0.phone.isEmpty }, by: { $0.phone.filter(\.isNumber) }).values.filter { $0.count > 1 }
-                    DisclosureGroup("Shared phone number · \(duplicate.count)") {
+                    TrackedDisclosure("Toggle duplicate lead details", title: Text("Shared phone number · \(duplicate.count)")) {
                         ForEach(duplicate.flatMap { $0 }) { lead in NavigationLink(lead.name, value: AppRoute.lead(lead.id)) }
                     }
                 }
             }
             if session.can("hygiene:run") {
                 Section("Scan scope") {
-                    if session.mode == .live { Toggle("Include archived leads", isOn: $includeArchived).disabled(busy) }
-                    Button(busy ? "Starting scan…" : "Scan leads") { Task { await scan() } }.disabled(busy)
+                    if session.mode == .live { Toggle("Include archived leads", isOn: $includeArchived.trackingSelection("Include archived leads")).disabled(busy).withCustomInstrumentationConfig(.useControlName("Include archived leads"), .doNotReportStateVariable) }
+                    Button(busy ? "Starting scan…" : "Scan leads") {
+                        MobileTelemetry.action("Scan leads")
+                        Task { await scan() }
+                    }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Scan leads"))
                 }
             }
             if session.mode == .live {
@@ -253,7 +276,7 @@ struct WorkspaceHygiene: View {
                                         if let issues = item.issues { ForEach(issues, id: \.self) { Text($0).font(.footnote) } }
                                     }
                                 } }
-                            }.navigationTitle("Scan details")
+                            }.navigationTitle("Scan details").trackDestination("Open scan details")
                         } label: {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(scan.status).font(.headline)
@@ -265,7 +288,10 @@ struct WorkspaceHygiene: View {
             }
             if let error { Text(error).foregroundStyle(.secondary) }
         }.navigationTitle("Lead hygiene")
-        .refreshable { revision += 1 }
+        .refreshable {
+            MobileTelemetry.action("Refresh lead hygiene")
+            revision += 1
+        }
         .onValueChange(of: includeArchived) { _ in scanKey = UUID() }
     }
 

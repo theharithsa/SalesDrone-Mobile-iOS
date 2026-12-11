@@ -1,19 +1,20 @@
+import Dynatrace
 import SwiftUI
 
 struct WorkspaceAdministration: View {
     var body: some View {
         List {
             Section("Administration") {
-                NavigationLink { WorkspaceMembers() } label: { Label("People and access", systemImage: "person.2") }
-                NavigationLink { WorkspacePolicyView() } label: { Label("Reports and lead access", systemImage: "doc.text") }
-                NavigationLink { AccessTokens() } label: { Label("Developer settings", systemImage: "curlybraces") }
-                NavigationLink { DataManagement() } label: { Label("Lead data management", systemImage: "externaldrive") }
+                NavigationLink { WorkspaceMembers().trackDestination("Open workspace members") } label: { Label("People and access", systemImage: "person.2") }
+                NavigationLink { WorkspacePolicyView().trackDestination("Open workspace policy") } label: { Label("Reports and lead access", systemImage: "doc.text") }
+                NavigationLink { AccessTokens().trackDestination("Open developer settings") } label: { Label("Developer settings", systemImage: "curlybraces") }
+                NavigationLink { DataManagement().trackDestination("Open data management") } label: { Label("Lead data management", systemImage: "externaldrive") }
             }
             Section("Leads") {
-                NavigationLink { FieldDirectory() } label: { Label("Fields and access", systemImage: "list.bullet.rectangle") }
+                NavigationLink { FieldDirectory().trackDestination("Open field directory") } label: { Label("Fields and access", systemImage: "list.bullet.rectangle") }
             }
             Section("Intelligence") {
-                NavigationLink { ScoringDirectory() } label: { Label("Insights and scoring", systemImage: "chart.bar") }
+                NavigationLink { ScoringDirectory().trackDestination("Open scoring settings") } label: { Label("Insights and scoring", systemImage: "chart.bar") }
             }
         }.navigationTitle("Workspace settings")
     }
@@ -29,7 +30,7 @@ private struct WorkspaceMembers: View {
         }.navigationTitle("People and access")
     }
     private func row(_ item: Member) -> some View {
-        DisclosureGroup {
+        TrackedDisclosure("Toggle member details") {
             LabeledContent("Lead scope", value: item.scope == "all" ? "All leads" : "Assigned leads")
             LabeledContent("Status", value: item.active ? "Active" : "Inactive")
         } label: { LabeledContent(item.name, value: item.role) }
@@ -84,21 +85,29 @@ private struct PolicyEditor: View {
     var body: some View {
         Form {
             Section("Workspace") {
-                Toggle("Only assigned leads", isOn: $draft.assignedOnly)
-                Toggle("Allow exports", isOn: $draft.exportsEnabled)
+                Toggle("Only assigned leads", isOn: $draft.assignedOnly.trackingSelection("Only assigned leads")).withCustomInstrumentationConfig(.useControlName("Only assigned leads"), .doNotReportStateVariable)
+                Toggle("Allow exports", isOn: $draft.exportsEnabled.trackingSelection("Allow exports")).withCustomInstrumentationConfig(.useControlName("Allow exports"), .doNotReportStateVariable)
             }
             Section("Member defaults") {
-                Toggle("Reports", isOn: $draft.memberExportsEnabled)
-                Toggle("Intelligence", isOn: $draft.memberIntelligenceEnabled)
+                Toggle("Reports", isOn: $draft.memberExportsEnabled.trackingSelection("Reports")).withCustomInstrumentationConfig(.useControlName("Reports"), .doNotReportStateVariable)
+                Toggle("Intelligence", isOn: $draft.memberIntelligenceEnabled.trackingSelection("Intelligence")).withCustomInstrumentationConfig(.useControlName("Intelligence"), .doNotReportStateVariable)
             }
             if let error {
-                Section { Text(error); Button("Reload current policy", action: refresh) }
+                Section { Text(error); Button("Reload current policy", action: { MobileTelemetry.action("Reload current policy"); refresh() }).withCustomInstrumentationConfig(.useControlName("Reload current policy")) }
             }
         }.disabled(busy)
-        .toolbar { Button("Save") { confirmation = true }.disabled(busy || policy == draft) }
+        .toolbar { Button("Save") {
+            MobileTelemetry.action("Save")
+            confirmation = true
+        }.disabled(busy || policy == draft).withCustomInstrumentationConfig(.useControlName("Save")) }
         .confirmationDialog("Apply these settings to the workspace?", isPresented: $confirmation) {
-            Button("Apply changes") { Task { await save() } }
-            Button("Cancel", role: .cancel) {}
+            Button("Apply changes") {
+                MobileTelemetry.action("Apply changes")
+                Task { await save() }
+            }.withCustomInstrumentationConfig(.useControlName("Apply changes"))
+            Button("Cancel", role: .cancel) {
+                MobileTelemetry.action("Cancel")
+            }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         }
     }
     private func save() async {
@@ -127,7 +136,7 @@ private struct AccessTokens: View {
                 if session.mode == .demo { Text("No tokens in the demo workspace.").foregroundStyle(.secondary) }
                 else {
                     WorkspacePages(path: "/personal-access-tokens", empty: "No personal access tokens.") { (token: Token) in
-                        DisclosureGroup {
+                        TrackedDisclosure("Toggle token details") {
                             LabeledContent("Status", value: token.active ? "Active" : "Inactive")
                             ForEach(token.scopes, id: \.self) { Text($0).font(.footnote) }
                         } label: { Text(token.name) }
@@ -190,7 +199,7 @@ private struct FieldDirectory: View {
     private func fields(_ config: Fields) -> some View {
         List {
             ForEach(config.values.keys.sorted(), id: \.self) { key in
-                DisclosureGroup(config.labels?[key] ?? key.capitalized) {
+                TrackedDisclosure("Toggle workspace field options", title: Text(config.labels?[key] ?? key.capitalized)) {
                     LabeledContent("Visibility", value: config.hiddenFields?.contains(key) == true ? "Hidden" : "Visible")
                     ForEach(config.values[key] ?? [], id: \.self) { Text($0) }
                 }

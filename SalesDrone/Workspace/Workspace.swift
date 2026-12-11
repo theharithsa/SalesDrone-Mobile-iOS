@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 struct WorkspaceHome: View {
@@ -118,13 +119,19 @@ struct WorkspaceLoad<Value, Content: View>: View {
                 } description: {
                     Text(error)
                 } actions: {
-                    Button("Try again") { attempt += 1 }
+                    Button("Try again") {
+                        MobileTelemetry.action("Try again")
+                        attempt += 1
+                    }.withCustomInstrumentationConfig(.useControlName("Try again"))
                 }
             } else if let value { content(value) }
             else { ProgressView("Loading…") }
         }
         .task(id: [revision, attempt]) { await refresh() }
-        .refreshable { await refresh() }
+        .refreshable {
+            MobileTelemetry.action("Refresh workspace data")
+            await refresh()
+        }
     }
 
     @MainActor private func refresh() async {
@@ -157,12 +164,18 @@ struct WorkspacePages<Item: Decodable & Identifiable, Row: View>: View {
             if let error {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(error).foregroundStyle(.secondary)
-                    Button("Try again") { Task { await fetch(cursor) } }
+                    Button("Try again") {
+                        MobileTelemetry.action("Try again")
+                        Task { await fetch(cursor) }
+                    }.withCustomInstrumentationConfig(.useControlName("Try again"))
                 }
             } else if loading {
                 ProgressView("Loading…")
             } else if let cursor {
-                Button("Load more") { Task { await fetch(cursor) } }
+                Button("Load more") {
+                    MobileTelemetry.action("Load more")
+                    Task { await fetch(cursor) }
+                }.withCustomInstrumentationConfig(.useControlName("Load more"))
             } else if items.isEmpty {
                 Text(empty).foregroundStyle(.secondary)
             }

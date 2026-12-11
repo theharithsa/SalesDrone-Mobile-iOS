@@ -1,0 +1,112 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "automatic-gradient": "display-p3:0.02745,0.35686,0.69020,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "display-p3:0.14118,0.16078,0.18824,1.00000"
+      }
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "display-p3:0.18431,0.18431,0.18431,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Drone",
+      "layers": [
+        {
+          "image-name": "Airframe.svg",
+          "name": "Airframe",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "display-p3:0.67451,0.84314,0.96863,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "display-p3:0.54902,0.72549,0.85098,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "display-p3:0.78824,0.78824,0.78824,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "Canopy.svg",
+          "name": "Canopy",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "display-p3:0.58431,0.77647,0.92549,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "display-p3:0.94118,0.97647,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "display-p3:0.93725,0.93725,0.93725,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "Rotors.svg",
+          "name": "Rotors",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "display-p3:0.96078,0.98824,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "display-p3:0.87059,0.93725,0.98039,1.00000"
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "display-p3:0.97255,0.97255,0.97255,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "lighting": "combined",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.27
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.33
+      },
+      "specular": true
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

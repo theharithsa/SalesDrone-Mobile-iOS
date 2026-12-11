@@ -265,12 +265,255 @@
       "observedAt": "2026-12-11T18:03:43Z",
       "environment": "Standard GitHub macos-15 runner, Xcode 26.3, target iPhone 14 simulator. Xcode could not install iOS 16.4. The Apple disk image required an authenticated developer download. No app tests ran.",
       "artifact": "https://github.com/theharithsa/SalesDrone-Mobile-iOS/actions/runs/48842835899/job/150187150818"
+    },
+    {
+      "id": "ios-rum-bizevent-api-trace-rejection",
+      "status": "passed",
+      "revision": null,
+      "command": "In Grail, fetch the consented QA workspace.access response by trace_id, join the salesdrone-api span on toUid(trace_id) == trace.id, then query ingress spans for the same trace.",
+      "observedAt": "2026-12-11T18:15:09.771Z",
+      "environment": "iPhone 16 simulator, local uncommitted instrumentation. Read-only GET /me rejected with HTTP 401 on attempt 2. The SalesDrone tenant returned salesdrone.ios.operation.response (workspace.access, rejected) and salesdrone-api GET /* span on the same W3C trace. The same trace contains salesdrone-ingress GET /api/* and api.forward.",
+      "artifact": "docs/observability.md#verified-in-the-tenant"
+    },
+    {
+      "id": "ios-rum-native-http-to-api-first-attempt",
+      "status": "passed",
+      "revision": null,
+      "command": "Query user.events for the mobile GET 401 and fetch spans by that native trace.id.",
+      "observedAt": "2026-12-11T18:15:09.420Z",
+      "environment": "iPhone 16 simulator, uncommitted instrumentation. The native HTTP record for the first attempt and the salesdrone-api GET /* span shared a trace ID. The second-attempt response-event check is separate.",
+      "artifact": "docs/observability.md#verified-in-the-tenant"
+    },
+    {
+      "id": "ios-rum-first-interaction-coverage",
+      "status": "failed",
+      "revision": null,
+      "command": "Exercise consent, Try demo, Log call, Cancel, Back, Workspace and Team. Background the app, then query the iOS user.events session for characteristics.has_user_action and characteristics.has_user_interaction.",
+      "observedAt": "2026-12-11T18:22:52.880Z",
+      "environment": "iPhone 15, iOS 17.5, local working build. The first Grail query returned ten touches and two actions. A later query confirmed Open team activity (18:22:52.721 UTC) and Navigate back. Log call and Cancel lacked product labels in this baseline.",
+      "artifact": "docs/observability.md#verified-in-the-tenant"
+    },
+    {
+      "id": "ios-rum-semantic-actions-tenant",
+      "status": "passed",
+      "revision": null,
+      "command": "Opt into usage monitoring on iPhone 15, exercise the call and workspace flow, then query user.events for this application and characteristics.has_user_action. Sort user_action.name by start_time and compare with the interaction sequence.",
+      "observedAt": "2026-12-11T18:54:31.410Z",
+      "environment": "iPhone 15, iOS 17.5, local working build and fictional demo data. One Grail session returned all 9 expected post-consent controls once each in order, including Open next call, Log call, Schedule a follow-up, Cancel and Open team activity.",
+      "artifact": "docs/observability.md#verified-in-the-tenant"
+    },
+    {
+      "id": "ios-rum-qa-email-identity-change",
+      "status": "passed",
+      "revision": null,
+      "command": "Run the opted-in OneAgent identity probe with a reserved QA email. Query user.events for the iOS application, narrow the time window to the probe, select characteristics.has_user_identifier and compare user.identifier to the expected QA address. Project only the timestamp and boolean result.",
+      "observedAt": "2026-12-11T18:55:57.720Z",
+      "environment": "iPhone 16 simulator, local SDK probe. Grail returned true for reserved-email equality on the identity-change event. Verify QA email tag appeared as a user action at the same timestamp. The test used a fixture identity; a production member login was outside this check.",
+      "artifact": "docs/observability.md#verified-in-the-tenant"
+    },
+    {
+      "id": "ios-rum-withdrawal-three-action-window",
+      "status": "passed",
+      "revision": null,
+      "command": "Turn off usage sharing on the iPhone 15 simulator, relaunch and repeat Open next call, Log call and Cancel. In Grail filter the same app and three exact user action names. Count by the two absolute UTC time intervals.",
+      "observedAt": "2026-12-11T18:59:10Z",
+      "environment": "iPhone 15 with iOS 17.5. Three named actions in the earlier opted-in control (18:54:20–18:54:32 UTC), zero matching named actions in the post-withdrawal test interval (18:58:59 through 18:59:10 UTC).",
+      "artifact": "docs/observability.md#verified-in-the-tenant"
+    },
+    {
+      "id": "ios-rum-instrumented-regression",
+      "status": "passed",
+      "revision": null,
+      "command": "Run the SalesDrone Xcode scheme tests on iPhone 16 and execute the same test build on iPhone 15. Read each xcresult summary and run scripts/check-ios-interactions.py on the instrumentor report.",
+      "observedAt": "2026-12-11T19:02:20Z",
+      "environment": "Xcode 27.2. Each simulator passed 29 tests with zero failures or skips. iPhone 15 ran iOS 17.5 and iPhone 16 ran iOS 18.6. The unsigned device Release build passed.",
+      "artifact": "docs/testing.md#dynatrace-mobile-verification"
+    },
+    {
+      "id": "ios-classic-tabs-initial-candidate",
+      "status": "failed",
+      "revision": null,
+      "command": "Run the SalesDrone suite on the iPhone 15 Pro simulator and inspect the accessible tab names after switching tabs.",
+      "observedAt": "2026-12-11T19:32:52Z",
+      "environment": "iPhone 15 Pro, iOS 17.5, initial icon-only implementation. 26 tests passed and 4 failed. Classic tab items lost their accessible names after navigation. The final implementation labels the underlying UIImage.",
+      "artifact": "docs/testing.md"
+    },
+    {
+      "id": "ios-27-system-glass-slider",
+      "status": "passed",
+      "revision": null,
+      "command": "From Today, open system Settings → Appearance → Liquid Glass, adjust the slider, read its accessible value, return to SalesDrone and capture the same screen at each endpoint.",
+      "observedAt": "2026-12-11T19:39:08Z",
+      "environment": "iPhone Air simulator, iOS 27.2, Xcode 27.2. The slider reported 0% and 100%. The system tab material visibly changed. Comparison of the 1260 × 2736 screenshots found identical content in rows 500–1599.",
+      "artifact": "design/ios/release-1.0/glass-appearance.png"
+    },
+    {
+      "id": "ios-1-0-unsigned-archive",
+      "status": "passed",
+      "revision": null,
+      "command": "xcodebuild archive -project SalesDrone.xcodeproj -scheme SalesDrone -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO; inspect the archive bundle, app plist, dSYM and privacy manifests.",
+      "observedAt": "2026-12-11T19:38:52Z",
+      "environment": "Xcode 27.2, arm64 device archive, com.salesdrone.app 1.0 (1), iPhone only, iOS 16.0 minimum. Verified compiled AppIcon, dSYM, matching Firebase registration and 19 app/SDK privacy manifests. Unsigned preflight.",
+      "artifact": "docs/ios-release.md#local-archive-preflight"
+    },
+    {
+      "id": "ios-1-0-store-screenshots",
+      "status": "passed",
+      "revision": null,
+      "command": "Capture Today, the next lead and the log-call sheet in the isolated demo and check the PNG dimensions and color mode.",
+      "observedAt": "2026-12-11T19:38:52Z",
+      "environment": "iPhone 17 light (1206 × 2622) and iPhone Air dark (1260 × 2736), iOS 27.2. Each set contains three opaque PNGs.",
+      "artifact": "design/ios/release-1.0/app-store"
+    },
+    {
+      "id": "ios-1-0-five-full-simulator-suites",
+      "status": "passed",
+      "revision": null,
+      "command": "Run xcodebuild test-without-building on the selected simulator profiles and read each result with xcresulttool get test-results summary.",
+      "observedAt": "2026-12-11T19:48:34Z",
+      "environment": "iPhone 15 Pro/iOS 17.5, 15 Pro Max/27.2, 16/18.6, 17/26.0 and Air/27.2. Each passed 24 unit/API and six functional UI tests. 150 passed with zero skips.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-additional-tab-checks",
+      "status": "passed",
+      "revision": null,
+      "command": "Run xcodebuild test-without-building on the selected simulator profiles and read each result with xcresulttool get test-results summary.",
+      "observedAt": "2026-12-11T19:56:29Z",
+      "environment": "13 additional device and OS combinations exercised Today, Leads, Tasks, Workspace and Search using their accessibility labels. All 13 passed with zero skips.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-duo-initial-tab-query",
+      "status": "failed",
+      "revision": null,
+      "command": "Run xcodebuild test-without-building on the selected simulator profiles and read each result with xcresulttool get test-results summary.",
+      "observedAt": "2026-12-11T19:56:05Z",
+      "environment": "iPhone Duo/iOS 27.2 opened the demo and Today. The UI test restricted its Today button lookup to a tab bar. The native side toolbar on the outer display exposes these buttons under a different accessibility container.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-duo-closed-navigation",
+      "status": "passed",
+      "revision": null,
+      "command": "Run testIconOnlyTabsKeepAccessibleNamesAndNavigate with the native tab-bar and toolbar query.",
+      "observedAt": "2026-12-11T19:58:41Z",
+      "environment": "iPhone Duo, iOS 27.2, closed display. All five named destinations were activated in the native side toolbar, including Search.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-duo-open-navigation",
+      "status": "passed",
+      "revision": null,
+      "command": "Run testIconOnlyTabsKeepAccessibleNamesAndNavigate with the native tab-bar and toolbar query.",
+      "observedAt": "2026-12-11T19:59:57Z",
+      "environment": "iPhone Duo, iOS 27.2, fully open landscape. All five named destinations were activated, including Search.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-classic-navigation-recheck",
+      "status": "passed",
+      "revision": null,
+      "command": "Run testIconOnlyTabsKeepAccessibleNamesAndNavigate with the native tab-bar and toolbar query.",
+      "observedAt": "2026-12-11T19:58:27Z",
+      "environment": "iPhone 15, iOS 17.5. The same test activated all five classic tab buttons using their accessible names.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-duo-callback-initial-tap",
+      "status": "failed",
+      "revision": null,
+      "command": "Run the SalesDrone UI callback and follow-up persistence check on the closed iPhone Duo and inspect the xcresult execution log.",
+      "observedAt": "2026-12-11T20:03:33Z",
+      "environment": "Closed Duo/iOS 27.2, 29 of 30 passed. In the callback test the keyboard obscured Save. XCTest attempted to tap at (-1, -1) and terminated the app while the form was still open. The subsequent assertion found no saved task.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-duo-callback-keyboard-regression",
+      "status": "passed",
+      "revision": null,
+      "command": "Run the SalesDrone UI callback and follow-up persistence check on the closed iPhone Duo and inspect the xcresult execution log.",
+      "observedAt": "2026-12-11T20:06:02Z",
+      "environment": "Closed Duo/iOS 27.2. Submit the single-line follow-up title using Return, require a hittable Save button and sheet dismissal, then relaunch and verify the persisted task.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-duo-intermediate-save-visibility",
+      "status": "failed",
+      "revision": null,
+      "command": "Run the callback UI test in the isolated SalesDrone demo and inspect its xcresult.",
+      "observedAt": "2026-12-11T20:09:25Z",
+      "environment": "Closed iPhone Duo/iOS 27.2. First Return-key version of the test checked Save immediately. The full suite exposed that the form sometimes remained scrolled after the keyboard began dismissing.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-air-final-callback",
+      "status": "passed",
+      "revision": null,
+      "command": "Run the callback UI test in the isolated SalesDrone demo and inspect its xcresult.",
+      "observedAt": "2026-12-11T20:11:41Z",
+      "environment": "iPhone Air/iOS 27.2. The final callback test dismissed the keyboard, confirmed a reachable Save, waited for the form to close and verified the new task after relaunch.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-classic-final-callback",
+      "status": "passed",
+      "revision": null,
+      "command": "Run the callback UI test in the isolated SalesDrone demo and inspect its xcresult.",
+      "observedAt": "2026-12-11T20:12:21Z",
+      "environment": "iPhone 15 Pro/iOS 17.5. The final callback test dismissed the keyboard, confirmed a reachable Save, waited for the form to close and verified the new task after relaunch.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-duo-final-functional-suite",
+      "status": "passed",
+      "revision": null,
+      "command": "Run the complete SalesDrone test suite on the closed iPhone Duo with the final tab-container and form interaction checks. Read the xcresult summary.",
+      "observedAt": "2026-12-11T20:15:03Z",
+      "environment": "iPhone Duo, iOS 27.2, Xcode 27.2, closed outer display. All 30 unit/API and UI tests passed with zero skips. The callback test also passed three consecutive focused repetitions.",
+      "artifact": "docs/testing.md#release-candidate-matrix"
+    },
+    {
+      "id": "ios-1-0-public-source-classic",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "xcodebuild build-for-testing, then test-without-building using the SalesDrone xctestrun and the selected simulator with ReleaseCapture excluded.",
+      "observedAt": "2026-12-11T21:04:05Z",
+      "environment": "iPhone 15 Pro on iOS 17.5, Xcode 27.2. Fresh build of the public source with isolated fixtures and no Firebase registration. All 30 tests passed with zero skips.",
+      "artifact": "docs/testing.md#public-source-check"
+    },
+    {
+      "id": "ios-1-0-public-source-air",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "xcodebuild build-for-testing, then test-without-building using the SalesDrone xctestrun and the selected simulator with ReleaseCapture excluded.",
+      "observedAt": "2026-12-11T21:07:19Z",
+      "environment": "iPhone Air on iOS 27.2, Xcode 27.2. Fresh build of the public source with isolated fixtures and no Firebase registration. All 30 tests passed with zero skips.",
+      "artifact": "docs/testing.md#public-source-check"
+    },
+    {
+      "id": "ios-1-0-public-source-archive",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "xcodebuild archive -scheme SalesDrone -configuration Release -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO, followed by archive, bundle and architecture verification.",
+      "observedAt": "2026-12-11T21:03:34Z",
+      "environment": "Xcode 27.2, iPhoneOS arm64, 1.0 (1), minimum iOS 16.0. Compiled assets, privacy manifest and Dynatrace framework present. This unsigned device archive contains no private Firebase configuration.",
+      "artifact": "docs/testing.md#public-source-check"
+    },
+    {
+      "id": "ios-1-0-public-source-site",
+      "status": "passed",
+      "revision": "3198552776d604f53dff3030adb96e23d96e3087",
+      "command": "Build the preview using scripts/build_public_docs.py, then use Playwright with Chromium and WebKit for the landing, demo, settings, comparison and privacy paths.",
+      "observedAt": "2026-12-11T21:03:50Z",
+      "environment": "Both engines passed at widths 320, 390, 1024 and 1440. Tested light and dark appearance, video playback with three caption cues, narrow layout, recovery and keyboard navigation.",
+      "artifact": "docs/testing.md#public-source-check"
     }
   ],
   "limits": [
     "Local Xcode receipts point to the development Mac’s temporary test bundles. Historical pilot runs precede the first published commit.",
     "The compact simulator audit flagged possible clipping of the native Search placeholder on Today. The active field displayed the full Northline query and returned Anika Rao. Complete VoiceOver traversal and physical-device performance still need verification.",
-    "Automated writes ran against isolated data. Live Google member sign-in and a debug App Check exchange passed on the simulator. Signed-device App Attest, TestFlight distribution and native Dynatrace ingestion are pending.",
+    "Automated writes ran against isolated data. Live Google member sign-in and a debug App Check exchange passed on the simulator. Signed-device App Attest and TestFlight distribution are pending. The mobile Dynatrace trace check used an unauthenticated rejection.",
     "The Release binary declares iOS 16.0. The oldest verified runtime is iOS 17.5. No supported iOS 16 physical device or simulator runtime was available."
   ],
   "lifecycle": {

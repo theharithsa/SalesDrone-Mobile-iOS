@@ -21,3 +21,5 @@ Release candidate reviewed on 12 December 2026.
 The app targets iOS 16 and later. Build 1 was checked on 19 simulator and OS combinations from iOS 17.5 through 27.2. The arm64 device archive is built. Apple signing, a live App Attest check on a physical iPhone, and an iOS 16 runtime check are still pending. [Compatibility and test coverage](README.md#compatibility-and-tests)
 
 [Web and iPhone feature comparison](docs/web-and-iphone.md) · [App Launchpad template history](docs/template-changelog.md)
+
+The [1.0 release guide](docs/ios-release.md) includes the draft listing, screenshots and device-signing checklist.

@@ -1,5 +1,5 @@
 {
-  "originHash" : "5d862a7c6652565c5ce615f96e451d356170aaf70d398b6ce40b9b60360549fc",
+  "originHash" : "496f9278649237435e5a7ea5081339d2870387141d6101635e5604e94da17186",
   "pins" : [
     {
       "identity" : "abseil-cpp-binary",
@@ -143,6 +143,15 @@
       "state" : {
         "revision" : "f4a19a3c313dc2616c70bb49d29a799fb16be837",
         "version" : "2.4.1"
+      }
+    },
+    {
+      "identity" : "swift-mobile-sdk",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/Dynatrace/swift-mobile-sdk.git",
+      "state" : {
+        "revision" : "42d41dd1419d05d6eeab7142dd8f00283e492e72",
+        "version" : "8.351.1"
       }
     },
     {

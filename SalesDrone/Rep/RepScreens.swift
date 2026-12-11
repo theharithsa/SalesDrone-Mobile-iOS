@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 struct RepRoot: View {
@@ -19,13 +20,19 @@ struct RepRoot: View {
             if let error = store.loadError {
                 VStack(alignment:.leading,spacing:4) {
                     Text(error).font(.footnote)
-                    Button("Retry") { Task { if store.isDemo { store.startDemo() } else { await store.refresh() } } }
+                    Button("Retry") {
+                        MobileTelemetry.action("Retry")
+                        Task { if store.isDemo { store.startDemo() } else { await store.refresh() } }
+                    }.withCustomInstrumentationConfig(.useControlName("Retry"))
                 }.padding().frame(maxWidth:.infinity,alignment:.leading).background(.regularMaterial)
             } else if store.loading && store.leads.isEmpty {
                 ProgressView("Loading workspace").padding()
             }
         }
-        .refreshable { await store.refresh() }
+        .refreshable {
+            MobileTelemetry.action("Refresh rep workspace")
+            await store.refresh()
+        }
     }
 }
 
@@ -63,7 +70,10 @@ struct RepUnavailable: View {
         } description: {
             Text("You no longer have access to this lead.")
         } actions: {
-            Button("Back to leads") { nav.popToRoot(); nav.select(.leads) }
+            Button("Back to leads") {
+                MobileTelemetry.action("Back to leads")
+                nav.popToRoot(); nav.select(.leads)
+            }.withCustomInstrumentationConfig(.useControlName("Back to leads"))
         }
         .navigationTitle("Lead").navigationBarTitleDisplayMode(.inline)
     }
@@ -153,18 +163,25 @@ private struct TodayScreen: View {
                 Text(Date.now,format:.dateTime.weekday(.wide).day().month(.wide))
                     .font(.subheadline).foregroundStyle(.secondary).padding(.bottom,16)
                 if let (task,lead) = nextCall {
-                    Button { nav.push(.lead(lead.id)) } label: { CallSlip(task:task,lead:lead) }
-                        .buttonStyle(.plain).accessibilityIdentifier("today.nextCall")
+                    Button {
+                        MobileTelemetry.action("Open next call")
+                        nav.push(.lead(lead.id))
+                    } label: { CallSlip(task:task,lead:lead) }
+                        .buttonStyle(.plain).accessibilityIdentifier("today.nextCall").withCustomInstrumentationConfig(.useControlName("Open next call"))
                 }
                 HStack(alignment:.firstTextBaseline) {
                     Text("Agenda").font(.title2.bold())
                     Spacer()
-                    Button("All tasks") { nav.select(.tasks) }.font(.subheadline)
+                    Button("All tasks") {
+                        MobileTelemetry.action("All tasks")
+                        nav.select(.tasks)
+                    }.font(.subheadline).withCustomInstrumentationConfig(.useControlName("All tasks"))
                 }.padding(.top,20).padding(.bottom,6)
                 if pending.isEmpty { Text("No upcoming tasks").foregroundStyle(.secondary).padding(.vertical,15) }
                 ForEach(pending.prefix(3)) { task in
                     let overdue = task.dueAt < Calendar.current.startOfDay(for:.now)
                     Button {
+                        MobileTelemetry.action("Open task")
                         if let id = task.leadId { nav.push(.lead(id)) } else { nav.select(.tasks) }
                     } label: {
                         HStack(alignment:.firstTextBaseline,spacing:12) {
@@ -179,22 +196,34 @@ private struct TodayScreen: View {
                             }
                             Spacer()
                         }.padding(.vertical,10).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open task"))
                     Divider()
                 }
                 Text("Recent leads").font(.title2.bold()).padding(.top,22).padding(.bottom,6)
                 if store.leads.isEmpty { Text("No recent leads").foregroundStyle(.secondary).padding(.vertical,12) }
                 ForEach(store.leads.prefix(7)) { lead in
-                    Button { nav.push(.lead(lead.id)) } label: { LeadRow(lead:lead).contentShape(Rectangle()) }.buttonStyle(.plain)
+                    Button {
+                        MobileTelemetry.action("Open recent lead")
+                        nav.push(.lead(lead.id))
+                    } label: { LeadRow(lead:lead).contentShape(Rectangle()) }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open recent lead"))
                     Divider()
                 }
-                Button("Workspace insights") { nav.push(.insights) }.padding(.vertical,15)
+                Button("Workspace insights") {
+                    MobileTelemetry.action("Workspace insights")
+                    nav.push(.insights)
+                }.padding(.vertical,15).withCustomInstrumentationConfig(.useControlName("Workspace insights"))
             }.padding(.horizontal,20).padding(.bottom,16)
         }
         .navigationTitle("Today")
         .toolbar {
-            ToolbarItem { Button { nav.present(.inbox) } label: { Label("Inbox", systemImage: "bell") } }
-            ToolbarItem { Button { nav.push(.settings) } label: { Label("Account settings", systemImage: "person.crop.circle") } }
+            ToolbarItem { Button {
+                MobileTelemetry.action("Inbox")
+                nav.present(.inbox)
+            } label: { Label("Inbox", systemImage: "bell") }.withCustomInstrumentationConfig(.useControlName("Inbox")) }
+            ToolbarItem { Button {
+                MobileTelemetry.action("Account settings")
+                nav.push(.settings)
+            } label: { Label("Account settings", systemImage: "person.crop.circle") }.withCustomInstrumentationConfig(.useControlName("Account settings")) }
         }
     }
 }
@@ -236,9 +265,15 @@ private struct DirectoryScreen: View {
                 if fetching && filtered { ProgressView() }
                 else if visible.isEmpty { Text("No matching leads").foregroundStyle(.secondary) }
                 if filtered, let next, !fetching {
-                    Button("Load more leads") { Task { await load(filter:filter,cursor:next) } }
+                    Button("Load more leads") {
+                        MobileTelemetry.action("Load more leads")
+                        Task { await load(filter:filter,cursor:next) }
+                    }.withCustomInstrumentationConfig(.useControlName("Load more leads"))
                 } else if !filtered && store.nextLeadPage != nil {
-                    Button("Load more leads") { Task { do { try await store.loadMoreLeads() } catch { self.error = error.localizedDescription } } }
+                    Button("Load more leads") {
+                        MobileTelemetry.action("Load more leads")
+                        Task { do { try await store.loadMoreLeads() } catch { self.error = error.localizedDescription } }
+                    }.withCustomInstrumentationConfig(.useControlName("Load more leads"))
                 }
             } header: {
                 HStack { Text("Recently updated"); Spacer(); Text("\(visible.count) leads") }.textCase(nil)
@@ -250,20 +285,27 @@ private struct DirectoryScreen: View {
         }
         .listStyle(.plain).navigationTitle("Leads")
         .task(id:filter) { await load(filter:filter) }
-        .refreshable { await store.refresh(); await load(filter:filter) }
+        .refreshable {
+            MobileTelemetry.action("Refresh lead directory")
+            await store.refresh()
+            await load(filter:filter)
+        }
         .toolbar {
             ToolbarItem {
                 Menu {
-                    Picker("Sales stage",selection:$stage) {
+                    Picker("Sales stage",selection:$stage.trackingSelection("Sales stage")) {
                         Text("All stages").tag("")
                         ForEach(store.fields["stage"] ?? [],id:\.self) { Text($0).tag($0) }
-                    }
-                    Toggle("Assigned to me",isOn:$mine)
-                } label: { Label("Filters",systemImage:"line.3.horizontal.decrease") }
+                    }.withCustomInstrumentationConfig(.useControlName("Sales stage"), .doNotReportStateVariable)
+                    Toggle("Assigned to me",isOn:$mine.trackingSelection("Assigned to me")).withCustomInstrumentationConfig(.useControlName("Assigned to me"), .doNotReportStateVariable)
+                } label: { Label("Filters",systemImage:"line.3.horizontal.decrease") }.withCustomInstrumentationConfig(.useControlName("Lead filters"))
             }
             if session.can("leads:create") {
                 ToolbarItem {
-                    Button { nav.present(.newEnquiry) } label: { Label("New enquiry", systemImage: "plus") }.accessibilityIdentifier("leads.new")
+                    Button {
+                        MobileTelemetry.action("New enquiry")
+                        nav.present(.newEnquiry)
+                    } label: { Label("New enquiry", systemImage: "plus") }.accessibilityIdentifier("leads.new").withCustomInstrumentationConfig(.skipInstrumentation)
                 }
             }
         }
@@ -289,10 +331,14 @@ private struct SearchScreen: View {
                 if pending { ProgressView() }
                 else if !query.isEmpty && queried == query && result.isEmpty { Text("No leads found").foregroundStyle(.secondary) }
                 if let cursor, !query.isEmpty, query == queried, !pending {
-                    Button("Load more results") { Task { await fetch(cursor:cursor, text:query) } }
+                    Button("Load more results") {
+                        MobileTelemetry.action("Load more results")
+                        Task { await fetch(cursor:cursor, text:query) }
+                    }.withCustomInstrumentationConfig(.useControlName("Load more results"))
                 }
             }
         }.listStyle(.plain).navigationTitle("Search")
+        .trackSearchActivation("Open lead search")
         .task(id:query) {
             let text = query
             cursor = nil
@@ -321,7 +367,9 @@ private struct SearchScreen: View {
 extension View {
     func repError(_ message: Binding<String?>) -> some View {
         alert("Couldn’t finish",isPresented:Binding(get:{ message.wrappedValue != nil },set:{ if !$0 { message.wrappedValue = nil } })) {
-            Button("OK",role:.cancel) {}
+            Button("OK",role:.cancel) {
+                MobileTelemetry.action("OK")
+            }.withCustomInstrumentationConfig(.useControlName("OK"))
         } message: { Text(message.wrappedValue ?? "") }
     }
 }
@@ -346,9 +394,9 @@ private struct TasksScreen: View {
         }
     }
     private var statusPicker: some View {
-        Picker("Task status",selection:$state) {
+        Picker("Task status",selection:$state.trackingSelection("Task status")) {
             ForEach(["Pending","Completed","Cancelled"],id:\.self) { Text($0) }
-        }
+        }.withCustomInstrumentationConfig(.useControlName("Task status"), .doNotReportStateVariable)
     }
     var body: some View {
         List {
@@ -357,20 +405,25 @@ private struct TasksScreen: View {
                 else { statusPicker.pickerStyle(.segmented) }
             }.listRowSeparator(.hidden)
             if groups.isEmpty { UnavailableStateView("No \(state.lowercased()) tasks",systemImage:"checklist") }
-            ForEach(groups,id:\.0) { title,tasks in
+            ForEach(groups,id:\.0) { group in
+                let (title, tasks) = group
                 Section(title) {
                     ForEach(tasks) { task in
                         HStack(alignment:.top,spacing:13) {
                             if task.mayComplete && task.state == "Pending" {
                                 Button {
+                                    MobileTelemetry.action("Complete task")
                                     editing = .init(task:task,reschedule:false)
-                                } label: { Label("Complete \(task.title)", systemImage: "circle") }.labelStyle(.iconOnly).buttonStyle(.borderless)
+                                } label: { Label("Complete \(task.title)", systemImage: "circle") }.labelStyle(.iconOnly).buttonStyle(.borderless).withCustomInstrumentationConfig(.useControlName("Complete task"))
                             } else { Image(systemName:task.state == "Completed" ? "checkmark.circle.fill" : "circle").foregroundStyle(.secondary) }
                             VStack(alignment:.leading,spacing:5) {
                                 Text(task.title).font(.body.weight(.semibold))
                                 if let id = task.leadId {
-                                    Button(store.lead(id)?.displayName ?? task.lead?.name ?? "Open lead") { nav.push(.lead(id)) }
-                                        .font(.subheadline).buttonStyle(.borderless)
+                                    Button(store.lead(id)?.displayName ?? task.lead?.name ?? "Open lead") {
+                                        MobileTelemetry.action("Open task lead")
+                                        nav.push(.lead(id))
+                                    }
+                                        .font(.subheadline).buttonStyle(.borderless).withCustomInstrumentationConfig(.useControlName("Open task lead"))
                                 } else { Label("Private reminder",systemImage:"lock").font(.caption).foregroundStyle(.secondary) }
                             }
                             Spacer(minLength:4)
@@ -378,7 +431,10 @@ private struct TasksScreen: View {
                         }.padding(.vertical,6)
                             .swipeActions(edge:.trailing,allowsFullSwipe:false) {
                                 if task.mayComplete && task.state == "Pending" {
-                                    Button { editing = .init(task:task,reschedule:true) } label: { Label("Reschedule", systemImage: "calendar") }
+                                    Button {
+                                        MobileTelemetry.action("Reschedule")
+                                        editing = .init(task:task,reschedule:true)
+                                    } label: { Label("Reschedule", systemImage: "calendar") }.withCustomInstrumentationConfig(.useControlName("Reschedule"))
                                 }
                             }
                     }
@@ -387,7 +443,10 @@ private struct TasksScreen: View {
         }.listStyle(.plain).navigationTitle("Tasks")
         .toolbar {
             if session.can("tasks:write") {
-                ToolbarItem { Button { nav.present(.reminder(nil)) } label: { Label("New reminder", systemImage: "plus") } }
+                ToolbarItem { Button {
+                    MobileTelemetry.action("New reminder")
+                    nav.present(.reminder(nil))
+                } label: { Label("New reminder", systemImage: "plus") }.withCustomInstrumentationConfig(.useControlName("New reminder")) }
             }
         }
         .sheet(item:$editing) { change in NavigationStack { TaskChangeForm(change:change) } }

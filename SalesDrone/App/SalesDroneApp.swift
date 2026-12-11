@@ -1,3 +1,4 @@
+import Dynatrace
 import SwiftUI
 
 @main
@@ -16,8 +17,9 @@ struct SalesDroneApp: App {
             return
         }
         #endif
+        MobileTelemetry.shared.activate()
         defaults = .standard
-        _session = StateObject(wrappedValue: AppSession())
+        _session = StateObject(wrappedValue: AppSession(monitoring: .shared))
         _rep = StateObject(wrappedValue: RepStore())
     }
     @Environment(\.scenePhase) private var phase
@@ -34,7 +36,10 @@ struct SalesDroneApp: App {
                 .task { await session.restore(rep: rep) }
                 .onOpenURL { _ = session.auth.handle($0) }
                 .onValueChange(of: phase) { phase in
-                    if phase == .active { Task { await session.renewMembership(rep: rep) } }
+                    if phase == .active {
+                        MobileTelemetry.shared.activate()
+                        Task { await session.renewMembership(rep: rep) }
+                    }
                 }
         }
     }
@@ -54,7 +59,10 @@ private struct SessionRoot: View {
             get: { session.notice != nil },
             set: { if !$0 { session.notice = nil } }
         )) {
-            Button("OK", role: .cancel) { session.notice = nil }
+            Button("OK", role: .cancel) {
+                MobileTelemetry.action("OK")
+                session.notice = nil
+            }.withCustomInstrumentationConfig(.useControlName("OK"))
         } message: { Text(session.notice ?? "") }
     }
 }
@@ -77,19 +85,25 @@ private struct SalesDroneTabs: View {
 
     @ViewBuilder private var tabs: some View {
         if #available(iOS 26, *) {
-            TabView(selection: $navigation.tab) {
+            TabView(selection: navigation.tabSelection) {
                 ForEach(AppTab.allCases.filter { $0 != .search }, id: \.self) { tab in
-                    Tab(value: tab) { stack(tab) } label: { tab.label }
+                    Tab(value: tab) { stack(tab) } label: { Image(systemName: tab.item.symbol) }
+                        .accessibilityLabel(tab.item.title)
                 }
                 Tab(value: AppTab.search, role: .search) { stack(.search) }
+                    .accessibilityLabel(AppTab.search.item.title)
             }
             .searchable(text: $navigation.query, isPresented: $searchPresented, prompt: "Search leads")
             .tabViewSearchActivation(.searchTabSelection)
             .tabBarMinimizeBehavior(.onScrollDown)
+            // The SDK's View bridge cannot wrap accessible TabContent. The selection binding records each tab change.
+            .withCustomInstrumentationConfig(.skipInstrumentation)
         } else {
-            TabView(selection: $navigation.tab) {
+            TabView(selection: navigation.tabSelection) {
                 ForEach(AppTab.allCases, id: \.self) { tab in
-                    stack(tab).tabItem { tab.label }.tag(tab)
+                    stack(tab)
+                        .tabItem { tab.legacyIcon }
+                        .tag(tab)
                 }
             }
         }
@@ -120,6 +134,7 @@ private struct SalesDroneTabs: View {
 }
 
 private struct SignInView: View {
+    @State private var showingPrivacy = false
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var rep: RepStore
 
@@ -141,6 +156,7 @@ private struct SignInView: View {
                     Spacer(minLength: 45)
                     VStack(spacing: 7) {
                         Button {
+                            MobileTelemetry.action("Continue with Google")
                             Task { await session.signIn(rep: rep) }
                         } label: {
                             HStack(spacing: 12) {
@@ -154,11 +170,21 @@ private struct SignInView: View {
                             .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.black.opacity(0.17)) }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityIdentifier("signin.google")
-                        Button("Try demo") { session.enterDemo(rep: rep) }
+                        .accessibilityIdentifier("signin.google").withCustomInstrumentationConfig(.useControlName("Continue with Google"))
+                        Button("Try demo") {
+                            MobileTelemetry.action("Try demo")
+                            session.enterDemo(rep: rep)
+                        }
                             .font(.body.weight(.semibold)).foregroundStyle(.primary)
                             .frame(minHeight: 44)
-                            .accessibilityIdentifier("signin.demo")
+                            .accessibilityIdentifier("signin.demo").withCustomInstrumentationConfig(.useControlName("Try demo"))
+                        Button("Usage privacy") {
+                            MobileTelemetry.action("Usage privacy")
+                            showingPrivacy = true
+                        }
+                            .font(.footnote).foregroundStyle(.secondary)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("signin.privacy").withCustomInstrumentationConfig(.useControlName("Usage privacy"))
                     }
                     .disabled(session.busy)
                     .padding(.horizontal, 26).padding(.bottom, 20)
@@ -166,9 +192,28 @@ private struct SignInView: View {
             }
         }
         .background(Color.illustrationPaper.ignoresSafeArea())
+        .sheet(isPresented: $showingPrivacy) {
+            NavigationStack {
+                MonitoringSettings()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") {
+                                MobileTelemetry.action("Done")
+                                showingPrivacy = false
+                            }.withCustomInstrumentationConfig(.useControlName("Done"))
+                        }
+                    }
+            }
+        }
         .alert("Join the SalesDrone workspace?", isPresented: $session.showingInvite, presenting: session.pendingInvite) { profile in
-            Button("Accept invitation") { Task { await session.acceptInvite(profile, rep: rep) } }
-            Button("Cancel", role: .cancel) { session.declineInvite() }
+            Button("Accept invitation") {
+                MobileTelemetry.action("Accept invitation")
+                Task { await session.acceptInvite(profile, rep: rep) }
+            }.withCustomInstrumentationConfig(.useControlName("Accept invitation"))
+            Button("Cancel", role: .cancel) {
+                MobileTelemetry.action("Cancel")
+                session.declineInvite()
+            }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         } message: { profile in
             Text("Accept the invitation for " + profile.identity.email + " to open your workspace.")
         }

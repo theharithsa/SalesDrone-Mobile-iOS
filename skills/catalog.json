@@ -17,6 +17,20 @@
       "dependsOn": []
     },
     {
+      "id": "dt-obs-frontends",
+      "kind": "workflow",
+      "path": ".agents/skills/dt-obs-frontends/SKILL.md",
+      "description": "Real User Monitoring (RUM) on Dynatrace — web and mobile frontends. Core Web Vitals, user sessions, page performance, frontend-backend linking, and frontend error analysis — exceptions and stack traces, failed requests (HTTP errors, CORS, timeouts), mobile crashes and ANR, CSP violations, and reported errors (`error.type`). Query via `user.events`, `user.sessions`, and `dt.frontend.*` metrics. Does NOT cover synthetic monitoring (HTTP/browser/network checks), backend service errors, or log errors — those are separate domains.",
+      "dependsOn": []
+    },
+    {
+      "id": "dt-setup-ios",
+      "kind": "workflow",
+      "path": ".agents/skills/dt-setup-ios/SKILL.md",
+      "description": "Set up the Dynatrace iOS SDK (OneAgent) in an iOS project using Swift Package Manager. Automates adding the SPM dependency, creating a Dynatrace.plist configuration file, adding the import statement, adding privacy opt-in code, and building the project. Use this skill when the user wants to integrate, install, add, or set up Dynatrace monitoring in their iOS app. Keywords: Dynatrace, iOS, SDK, OneAgent, setup, install, integrate, SPM, Swift Package Manager, Info.plist, DTXApplicationID, DTXBeaconURL, mobile monitoring, RUM.",
+      "dependsOn": []
+    },
+    {
       "id": "project-design",
       "kind": "workflow",
       "path": "skills/project-design/SKILL.md",
@@ -60,7 +74,8 @@
       "description": "Maintain Dynatrace runtime and delivery instrumentation. Use when adding or verifying signals for a project change. Do not use for standalone exploratory queries.",
       "dependsOn": [
         "app-launchpad",
-        "dt-obs"
+        "dt-obs",
+        "dt-obs-frontends"
       ]
     },
     {
@@ -112,7 +127,8 @@
         "project-deployment",
         "project-observability",
         "project-design",
-        "ios-hig-design"
+        "ios-hig-design",
+        "dt-setup-ios"
       ]
     },
     {

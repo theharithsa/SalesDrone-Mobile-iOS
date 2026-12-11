@@ -10,4 +10,4 @@ Start with [App Launchpad](.agents/skills/app-launchpad/SKILL.md) and [getting s
 
 ## SalesDrone iOS
 
-For native app work, read the [iOS build plan](IOS-PLAN.md) and [iOS service skill](skills/service-salesdrone-ios/SKILL.md). Use the local [iOS design skill](.agents/skills/ios-hig-design/SKILL.md) for SwiftUI screens and [dt-obs](.agents/skills/dt-obs/SKILL.md) for instrumentation and release evidence.
+For native app work, read the [iOS build plan](IOS-PLAN.md) and [iOS service skill](skills/service-salesdrone-ios/SKILL.md). Use the local [iOS design skill](.agents/skills/ios-hig-design/SKILL.md) for SwiftUI screens and [Project Observability](skills/project-observability/SKILL.md) for the Dynatrace iOS SDK, native RUM verification and trace-linked business events. Use [dt-obs](.agents/skills/dt-obs/SKILL.md) for cross-service and release evidence.

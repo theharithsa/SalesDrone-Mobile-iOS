@@ -48,7 +48,7 @@ These screenshots use fictional records from the **1.0 release candidate (build 
 2. Select the **SalesDrone** scheme and an installed iPhone simulator. Allow Swift Package Manager to resolve the dependencies, then choose **Product → Run**.
 3. Choose **Try demo** on the sign-in screen. Log a call, schedule a follow-up and reopen the app to find it in **Tasks**.
 
-The demo keeps its fictional workspace on the phone and works offline after the initial build. You can try it without a Google account or Firebase configuration. In **Account settings → Appearance & time**, choose System, Light or Dark.
+The first build downloads the Dynatrace SwiftUI instrumentor that matches the pinned SDK. The demo keeps its fictional workspace on the phone and works offline after the initial build. You can try it without a Google account or Firebase configuration. In **Account settings → Appearance & time**, choose System, Light or Dark. [Install on a test iPhone](docs/ios-release.md#install-on-a-test-iphone)
 
 ## Connect a live workspace
 
@@ -77,11 +77,15 @@ xcodebuild test -project SalesDrone.xcodeproj -scheme SalesDrone \
   -parallel-testing-enabled NO
 ```
 
-The **Foundation checks** badge tracks repository CI on `main`. Run those checks locally with `sh scripts/check.sh` and Python 3.11 or later. [Repository test guide](docs/testing.md)
+The **Foundation checks** badge tracks repository CI on `main`. Run those checks locally with `sh scripts/check.sh` and Python 3.11 or later. [Repository test guide](docs/testing.md) · [Full release-candidate device matrix](docs/testing.md#release-candidate-matrix)
 
 ## Release and design notes
 
-The public `main` branch includes the demo and live workspace. The revised app icon, icon-only tabs and mobile monitoring are part of the locally tested 1.0 candidate. Its optional **Usage privacy** setting starts off. When a member enables it, Dynatrace Mobile RUM tags their session with their signed-in email. Each mobile API response event includes a `trace_id` that can be matched to a captured backend OpenTelemetry trace.
+The 1.0 release-candidate source includes the demo, live workspace, layered app icon, icon-only tabs and mobile monitoring. **Usage privacy → Share usage data** starts off. When a member enables it, Dynatrace Mobile RUM tags their session with their signed-in email. Each mobile API response event includes a `trace_id` that can be matched to a captured backend OpenTelemetry trace.
+
+The [release guide](docs/ios-release.md) includes the App Store draft, screenshots and signing checklist. The [monitoring guide](docs/observability.md) includes the Grail query for correlating mobile events with backend spans.
+
+Build the [product landing page](site/index.html) and guides locally with `python3 scripts/build_public_docs.py --output dist/ios-preview`, using an empty output directory. Open `dist/ios-preview/index.html` to preview the site. The [layered app icon](SalesDrone/AppIcon.icon) is included in the Xcode target.
 
 [App icon appearances](design/ios/release-1.0/icon-appearances.jpg) · [Screen design review (PDF)](design/ios/SalesDrone-iOS-design-review.pdf) · [Full motion review (MP4)](design/ios/SalesDrone-iOS-motion-review.mp4)
 

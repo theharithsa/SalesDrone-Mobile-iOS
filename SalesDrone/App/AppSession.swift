@@ -83,12 +83,14 @@ struct AccountPreferences: Codable, Equatable {
     private(set) var api: SalesDroneAPI?
     let auth: LiveSession
     private let defaults: UserDefaults
+    private let monitoring: MobileTelemetry?
     private var generation = UUID()
     private var started = false
     private let activeDemoKey = "session.demo.active"
     private let demoPreferencesKey = "preferences.demo.v1"
 
-    init(defaults: UserDefaults = .standard, enableLive: Bool = true) {
+    init(defaults: UserDefaults = .standard, enableLive: Bool = true, monitoring: MobileTelemetry? = nil) {
+        self.monitoring = monitoring
         self.defaults = defaults
         self.auth = LiveSession(enabled: enableLive)
     }
@@ -123,6 +125,7 @@ struct AccountPreferences: Codable, Equatable {
         notice = nil
         rep.startDemo()
         defaults.set(true, forKey: activeDemoKey)
+        monitoring?.updateIdentity(uid: nil, email: nil)
         mode = .demo
     }
 
@@ -152,6 +155,7 @@ struct AccountPreferences: Codable, Equatable {
         api = client
         preferences = AccountPreferences(incoming.preferences)
         defaults.set(false, forKey: activeDemoKey)
+        monitoring?.updateIdentity(uid: incoming.identity.uid, email: incoming.identity.email)
         mode = .live
         await rep.startLive(api: client)
     }
@@ -181,6 +185,7 @@ struct AccountPreferences: Codable, Equatable {
         pendingInvite = nil
         showingInvite = false
         defaults.set(false, forKey: activeDemoKey)
+        monitoring?.updateIdentity(uid: nil, email: nil)
         mode = .signedOut
         api = nil
         profile = nil
@@ -203,6 +208,7 @@ struct AccountPreferences: Codable, Equatable {
                 return
             }
             let scopeChanged = current.member?.scope != profile?.member?.scope || current.capabilities != profile?.capabilities || current.member?.role != profile?.member?.role
+            monitoring?.updateIdentity(uid: current.identity.uid, email: current.identity.email)
             profile = current
             if scopeChanged {
                 rep.clear()
