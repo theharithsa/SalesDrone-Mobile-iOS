@@ -19,6 +19,8 @@
 
 This repository contains the iPhone client. The **[parent SalesDrone repository](https://github.com/theharithsa/SalesDrone)** contains the web workspace and the shared HTTP API. Both clients use the same workspace membership rules and records. [Web product guide](https://theharithsa.github.io/SalesDrone/product.html) · [OpenAPI contract](https://github.com/theharithsa/SalesDrone/blob/main/docs/openapi.json)
 
+See which tasks each app supports and what changed in the current iPhone build. [Web and iPhone feature comparison](docs/web-and-iphone.md) · [iPhone changelog](CHANGELOG.md)
+
 ## A callback in three screens
 
 Open the next call on **Today**. The **Lead** screen shows who owns the enquiry and what happened in the last conversation. **Log call** records the outcome and lets you schedule a follow-up that appears in **Tasks**.

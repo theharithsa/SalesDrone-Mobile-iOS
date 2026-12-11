@@ -1,3 +1,23 @@
-# Changelog
+# SalesDrone for iPhone changelog
 
-The current template version and migration history are recorded in [docs/template-changelog.md](docs/template-changelog.md). Generated applications may use this root file for their own releases; keep template provenance separate.
+## 1.0 (build 1) — Unreleased
+
+Release candidate reviewed on 12 December 2026.
+
+### Leads and follow-ups
+
+- Open the next callback from **Today**, read the lead’s history, and save the call outcome, notes and next follow-up together. The follow-up appears in **Tasks**, where you can reschedule or complete it.
+- Create, edit, archive and restore leads within your workspace permissions. Try the same daily workflow offline with fictional records, or sign in with an approved Google account to work with your team’s live data.
+- Use **Workspace** to import CSV or Excel files, export lead reports and ask Lead Assistant about accessible leads. For Excel imports you can choose the worksheet, header row and column mapping.
+
+### Appearance and privacy
+
+- The five tabs use icons with spoken names for VoiceOver. Before iOS 26 the app uses the classic tab bar. On iOS 26 and later it uses system Liquid Glass, including the iPhone’s transparency preference on iOS 27.
+- The Home Screen icon uses the SalesDrone drone mark and adapts to the system’s icon appearance. [Icon previews](design/ios/release-1.0/icon-appearances.jpg)
+- **Usage privacy → Share usage data** starts off. When you enable it, Dynatrace records app interactions and request performance. Your signed-in workspace email identifies your session, and a trace ID connects a mobile operation to its recorded backend request.
+
+### Testing and availability
+
+The app targets iOS 16 and later. Build 1 was checked on 19 simulator and OS combinations from iOS 17.5 through 27.2. The arm64 device archive is built. Apple signing, a live App Attest check on a physical iPhone, and an iOS 16 runtime check are still pending. [Compatibility and test coverage](README.md#compatibility-and-tests)
+
+[Web and iPhone feature comparison](docs/web-and-iphone.md) · [App Launchpad template history](docs/template-changelog.md)
