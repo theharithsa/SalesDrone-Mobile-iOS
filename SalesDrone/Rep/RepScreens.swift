@@ -240,25 +240,57 @@ private struct DirectoryScreen: View {
     @State private var stage = ""
     @State private var mine = false
     @State private var error: String?
-    private struct Filter: Equatable { let stage: String; let assignedTo: String? }
-    private var filter: Filter { .init(stage:stage,assignedTo:mine ? session.uid : nil) }
-    private var filtered: Bool { !stage.isEmpty || mine }
-    @State private var rows: [RepLead] = []
-    @State private var next: String?
-    @State private var fetching = false
-    private var visible: [RepLead] { filtered ? rows : store.leads }
+    private struct Filter: Equatable {
+        let stage: String
+        let assignedTo: String?
+        let leadRevision: UInt64
+
+        var isActive: Bool { !stage.isEmpty || assignedTo != nil }
+        var summary: String {
+            [stage, assignedTo == nil ? "" : "Assigned to me"].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+    }
+    private var filter: Filter {
+        Filter(stage: stage, assignedTo: mine ? session.uid : nil, leadRevision: store.leadRevision)
+    }
+    private struct FilterFailure { let message: String; let cursor: String? }
+    @State private var resultFilter: Filter?
+    @State private var result: RepPage<RepLead>?
+    @State private var requestID: UUID?
+    @State private var filterError: FilterFailure?
+    private var currentPage: RepPage<RepLead>? { resultFilter == filter ? result : nil }
+    private var visible: [RepLead] { filter.isActive ? currentPage?.items ?? [] : store.leads }
 
     private func load(filter requested: Filter, cursor: String? = nil) async {
-        guard filtered else { return }
-        fetching = true
-        if cursor == nil { rows = []; next = nil }
-        defer { if filter == requested { fetching = false } }
+        guard requested == filter, !Task.isCancelled else { return }
+        if resultFilter != requested {
+            resultFilter = requested
+            requestID = nil
+            result = nil
+            filterError = nil
+        }
+        guard requested.isActive else { return }
+        if let cursor, requestID != nil || cursor != result?.nextCursor { return }
+        let id = UUID()
+        requestID = id
+        filterError = nil
+        defer { if requestID == id { requestID = nil } }
         do {
-            let page = try await store.search("",cursor:cursor,stage:requested.stage,assignedTo:requested.assignedTo)
-            guard !Task.isCancelled, filter == requested else { return }
-            rows = cursor == nil ? page.items : rows + page.items
-            next = page.nextCursor
-        } catch { if filter == requested && !Task.isCancelled { self.error = error.localizedDescription } }
+            let page = try await store.search("", cursor: cursor, stage: requested.stage, assignedTo: requested.assignedTo)
+            guard !Task.isCancelled, requestID == id, filter == requested else { return }
+            if let cursor {
+                guard page.nextCursor != cursor else { throw RepIssue.badPage }
+                let previous = result?.items ?? []
+                var seen = Set(previous.map(\.id))
+                result = .init(items: previous + page.items.filter { seen.insert($0.id).inserted }, nextCursor: page.nextCursor)
+            } else {
+                result = page
+            }
+        } catch {
+            guard !Task.isCancelled, requestID == id, filter == requested, !(error is CancellationError) else { return }
+            if let failure = error as? APIError, [401, 403].contains(failure.status) { result = nil }
+            filterError = FilterFailure(message: error.localizedDescription, cursor: result == nil ? nil : cursor)
+        }
     }
 
     var body: some View {
@@ -280,21 +312,38 @@ private struct DirectoryScreen: View {
                                        identifier: "leads.call", error: $error)
                     }
                 }
-                if fetching && filtered { ProgressView() }
-                else if visible.isEmpty { Text("No matching leads").foregroundStyle(.secondary) }
-                if filtered, let next, !fetching {
-                    Button("Load more leads") {
+                if filter.isActive, resultFilter != filter || requestID != nil {
+                    ProgressView("Filtering leads")
+                } else if filter.isActive, let filterError {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(filterError.message).foregroundStyle(.secondary)
+                        Button("Retry") {
+                            MobileTelemetry.action("Retry lead filters")
+                            Task { await load(filter: filter, cursor: filterError.cursor) }
+                        }.withCustomInstrumentationConfig(.useControlName("Retry lead filters"))
+                    }
+                } else if filter.isActive, let next = currentPage?.nextCursor {
+                    Button(visible.isEmpty ? "Continue searching" : "Load more leads") {
                         MobileTelemetry.action("Load more leads")
-                        Task { await load(filter:filter,cursor:next) }
+                        Task { await load(filter: filter, cursor: next) }
                     }.withCustomInstrumentationConfig(.useControlName("Load more leads"))
-                } else if !filtered && store.nextLeadPage != nil {
+                } else if visible.isEmpty {
+                    Text("No matching leads").foregroundStyle(.secondary).accessibilityIdentifier("leads.empty")
+                } else if !filter.isActive && store.nextLeadPage != nil {
                     Button("Load more leads") {
                         MobileTelemetry.action("Load more leads")
                         Task { do { try await store.loadMoreLeads() } catch { self.error = error.localizedDescription } }
                     }.withCustomInstrumentationConfig(.useControlName("Load more leads"))
                 }
             } header: {
-                HStack { Text("Recently updated"); Spacer(); Text("\(visible.count) leads") }.textCase(nil)
+                HStack {
+                    Text(filter.isActive ? filter.summary : "Recently updated")
+                        .accessibilityIdentifier("leads.filterSummary")
+                    Spacer()
+                    if !filter.isActive || currentPage != nil {
+                        Text(visible.count == 1 ? "1 lead" : "\(visible.count) leads")
+                    }
+                }.textCase(nil)
             }
             Section {
                 NavigationLink("Book mode",value:AppRoute.book)
@@ -305,8 +354,10 @@ private struct DirectoryScreen: View {
         .task(id:filter) { await load(filter:filter) }
         .refreshable {
             MobileTelemetry.action("Refresh lead directory")
+            let requested = filter
             await store.refresh()
-            await load(filter:filter)
+            // A changed lead revision already starts a fresh task for the active filter.
+            if filter == requested { await load(filter: requested) }
         }
         .toolbar {
             ToolbarItem {
@@ -316,7 +367,19 @@ private struct DirectoryScreen: View {
                         ForEach(store.fields["stage"] ?? [],id:\.self) { Text($0).tag($0) }
                     }.withCustomInstrumentationConfig(.useControlName("Sales stage"), .doNotReportStateVariable)
                     Toggle("Assigned to me",isOn:$mine.trackingSelection("Assigned to me")).withCustomInstrumentationConfig(.useControlName("Assigned to me"), .doNotReportStateVariable)
-                } label: { Label("Filters",systemImage:"line.3.horizontal.decrease") }.withCustomInstrumentationConfig(.useControlName("Lead filters"))
+                        .disabled(session.uid == nil)
+                    if filter.isActive {
+                        Button("Clear filters") {
+                            MobileTelemetry.action("Clear lead filters")
+                            stage = ""
+                            mine = false
+                        }.accessibilityIdentifier("leads.clearFilters").withCustomInstrumentationConfig(.useControlName("Clear lead filters"))
+                    }
+                } label: {
+                    Label("Filters", systemImage: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+                }
+                .accessibilityIdentifier("leads.filters")
+                .withCustomInstrumentationConfig(.useControlName("Lead filters"))
             }
             if session.can("leads:create") {
                 ToolbarItem {

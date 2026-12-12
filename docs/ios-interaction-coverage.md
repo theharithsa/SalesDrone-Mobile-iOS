@@ -7,6 +7,7 @@ An opted-in app sends one named Grail user action from each control handler. Exa
 | Interaction | Capture path |
 | --- | --- |
 | Phone shortcuts in Leads and lead details | `Call lead`, `Choose lead phone number`, `Call selected lead number` and `Cancel phone selection` capture the user’s choice. Action names omit lead names and phone numbers. Phone handles dialing after the handoff. |
+| Lead directory filters | Changing a filter reports `Sales stage` or `Assigned to me`. The clear, retry and pagination buttons report `Clear lead filters`, `Retry lead filters` and `Load more leads`. These names omit stage values and assignee IDs. |
 | Buttons, toolbar items, swipe action buttons and menu choices | The button’s action closure reports its fixed name, including keyboard and VoiceOver activations. |
 | Pickers, segmented controls, steppers, toggles and dates | The binding setter reports a user selection change. A model refresh uses the underlying binding. Control payloads omit the selected value. |
 | Tab selection and pull to refresh | The tab selection setter and the refresh callbacks report the action. |
