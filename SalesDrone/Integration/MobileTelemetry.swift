@@ -75,14 +75,18 @@ final class MobileTelemetry: ObservableObject {
 
     func activate() {
         guard available, !applying else { return }
-        let requested = defaults.bool(forKey: consentKey)
-        if requested != enabled || errorMessage != nil { setConsent(requested) }
+        let requested = defaults.object(forKey: consentKey) as? Bool ?? true
+        if requested != enabled || errorMessage != nil { applyPreference(requested) }
         else if enabled, let email { agent.identify(email) }
     }
 
     func setConsent(_ requested: Bool) {
         guard available, !applying else { return }
         defaults.set(requested, forKey: consentKey)
+        applyPreference(requested)
+    }
+
+    private func applyPreference(_ requested: Bool) {
         generation &+= 1
         if enabled && !requested {
             enabled = false

@@ -11,9 +11,7 @@ struct AccountSettings: View {
         List {
             Section {
                 HStack(spacing: 14) {
-                    Text(session.displayName.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined())
-                        .font(.headline).frame(width: 46, height: 46)
-                        .background(.quaternary, in: Circle()).accessibilityHidden(true)
+                    AccountAvatar()
                     VStack(alignment: .leading, spacing: 3) {
                         Text(session.displayName).font(.headline)
                         Text(session.mode == .demo ? "Demo workspace" : (session.profile?.identity.email ?? "Workspace member"))
@@ -57,15 +55,97 @@ struct AccountSettings: View {
 }
 
 struct AboutView: View {
+    private static let website = URL(string: "https://sales-drone-avinya.firebaseapp.com")!
+    private static let firebasePrivacy = URL(string: "https://firebase.google.com/support/privacy")!
+
+    @Environment(\.openURL) private var openURL
+    @AppStorage("about.lastVerifiedWebVersion") private var lastVerifiedWebVersion = ""
+    @State private var currentWebVersion: String?
+    @State private var checkingVersion = true
+
+    private var iOSVersion: String {
+        guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        else { return "Unavailable" }
+        guard let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        else { return version }
+        return "\(version) (\(build))"
+    }
+
+    private var webVersion: String {
+        if let currentWebVersion { return currentWebVersion }
+        if !lastVerifiedWebVersion.isEmpty { return "\(lastVerifiedWebVersion) (last checked)" }
+        return checkingVersion ? "Checking…" : "Unavailable"
+    }
+
     var body: some View {
         List {
-            HStack(spacing: 12) {
-                Image("SalesDroneMark").resizable().scaledToFit().frame(width: 40, height: 40)
-                Text("SalesDrone").font(.title2.bold())
-            }.padding(.vertical, 8)
-            LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
-            Text("Manage enquiries, record conversations, and keep track of your next follow-up.")
-        }.navigationTitle("About SalesDrone")
+            Section {
+                HStack(spacing: 14) {
+                    Image("SalesDroneMark").resizable().scaledToFit().frame(width: 40, height: 40)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("SalesDrone by AvinyaTech").font(.headline)
+                        Text("Part of Avinya Enterprises").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }.padding(.vertical, 4)
+                Button {
+                    MobileTelemetry.action("Open SalesDrone website")
+                    openURL(Self.website)
+                } label: { Label("Open SalesDrone on the web", systemImage: "globe") }
+                    .accessibilityAddTraits(.isLink)
+                    .accessibilityIdentifier("about.website")
+                    .withCustomInstrumentationConfig(.useControlName("Open SalesDrone website"))
+            }
+            Section("Versions") {
+                LabeledContent("iOS app", value: iOSVersion)
+                    .accessibilityIdentifier("about.iosVersion")
+                LabeledContent("Web app", value: webVersion)
+                    .accessibilityIdentifier("about.webVersion")
+            }
+            Section("Why we built SalesDrone") {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("For founders and small sales teams, a spreadsheet is often where an enquiry starts. After a few calls and messages, it gets harder to remember what was discussed and who needs a follow-up.")
+                    Text("SalesDrone brings the spreadsheet, conversations and next steps into one workspace. AI helps turn follow-up notes into reminders and highlights enquiries that need attention.")
+                    Text("We use SalesDrone internally. The work our team does every day shapes what we build next.")
+                }.padding(.vertical, 4)
+            }
+            Section("Our mission") {
+                Text("Give small-business founders and their teams more time with customers by making the daily work of tracking enquiries and follow-ups simpler.")
+                    .padding(.vertical, 4)
+            }
+            Section {
+                Button {
+                    MobileTelemetry.action("Open Firebase privacy")
+                    openURL(Self.firebasePrivacy)
+                } label: { Label("Firebase privacy information", systemImage: "arrow.up.right.square") }
+                    .accessibilityAddTraits(.isLink)
+                    .withCustomInstrumentationConfig(.useControlName("Open Firebase privacy"))
+            }
+        }
+        .navigationTitle("About SalesDrone")
+        .task { await checkWebVersion() }
+    }
+
+    private func checkWebVersion() async {
+        struct Release: Decodable { let version: String }
+        currentWebVersion = nil
+        checkingVersion = true
+        var request = URLRequest(url: Self.website.appendingPathComponent("version.json"),
+                                 cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+        request.httpShouldHandleCookies = false
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let version = try JSONDecoder().decode(Release.self, from: data).version
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !version.isEmpty else { throw URLError(.cannotParseResponse) }
+            guard !Task.isCancelled else { return }
+            currentWebVersion = version
+            lastVerifiedWebVersion = version
+        } catch {
+            guard !Task.isCancelled else { return }
+        }
+        checkingVersion = false
     }
 }
 

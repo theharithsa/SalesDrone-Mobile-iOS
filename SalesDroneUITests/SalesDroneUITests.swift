@@ -106,6 +106,15 @@ final class SalesDroneUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Inbox"].waitForExistence(timeout: 5))
     }
 
+    func testAboutShowsBothVersionsAndWebsite() {
+        app.buttons["Account settings"].tap()
+        app.buttons["About SalesDrone"].tap()
+        XCTAssertTrue(app.navigationBars["About SalesDrone"].waitForExistence(timeout: 5))
+        for id in ["about.website", "about.iosVersion", "about.webVersion"] {
+            XCTAssertTrue(app.descendants(matching: .any)[id].firstMatch.exists, id)
+        }
+    }
+
     func testAppearanceAndDemoSessionPersist() throws {
         app.buttons["Account settings"].tap()
         app.buttons["settings.appearance"].tap()

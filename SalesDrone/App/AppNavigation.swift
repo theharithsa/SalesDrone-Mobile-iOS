@@ -13,9 +13,10 @@ enum AppTab: CaseIterable, Hashable {
         }
     }
 
-    // Legacy tabItem gets the spoken label of an image-only tab from its underlying UIImage.
-    var legacyIcon: Image {
-        let image = UIImage(systemName: item.symbol) ?? UIImage()
+    // A named UIImage preserves the SF Symbol's outline in glass tabs and its spoken title in classic tabs.
+    var icon: Image {
+        let configuration = UIImage.SymbolConfiguration(weight: .regular)
+        let image = UIImage(systemName: item.symbol, withConfiguration: configuration) ?? UIImage()
         image.accessibilityLabel = item.title
         return Image(uiImage: image)
     }

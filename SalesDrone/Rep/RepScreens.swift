@@ -223,7 +223,9 @@ private struct TodayScreen: View {
             ToolbarItem { Button {
                 MobileTelemetry.action("Account settings")
                 nav.push(.settings)
-            } label: { Label("Account settings", systemImage: "person.crop.circle") }.withCustomInstrumentationConfig(.useControlName("Account settings")) }
+            } label: { AccountAvatar(size: 28) }
+            .accessibilityLabel("Account settings")
+            .withCustomInstrumentationConfig(.useControlName("Account settings")) }
         }
     }
 }
