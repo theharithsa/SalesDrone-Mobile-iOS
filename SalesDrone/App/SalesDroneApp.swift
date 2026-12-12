@@ -87,7 +87,7 @@ private struct SalesDroneTabs: View {
         if #available(iOS 26, *) {
             TabView(selection: navigation.tabSelection) {
                 ForEach(AppTab.allCases.filter { $0 != .search }, id: \.self) { tab in
-                    Tab(value: tab) { stack(tab) } label: { Image(systemName: tab.item.symbol) }
+                    Tab(value: tab) { stack(tab) } label: { tab.icon }
                         .accessibilityLabel(tab.item.title)
                 }
                 Tab(value: AppTab.search, role: .search) { stack(.search) }
@@ -102,7 +102,7 @@ private struct SalesDroneTabs: View {
             TabView(selection: navigation.tabSelection) {
                 ForEach(AppTab.allCases, id: \.self) { tab in
                     stack(tab)
-                        .tabItem { tab.legacyIcon }
+                        .tabItem { tab.icon }
                         .tag(tab)
                 }
             }

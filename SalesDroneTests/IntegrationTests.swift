@@ -109,6 +109,22 @@ final class IntegrationTests: XCTestCase {
         } catch is CancellationError {} catch { XCTFail(String(describing: error)) }
     }
 
+    func testGoogleProfilePhotoDecodesAndOlderProfilesRemainValid() throws {
+        let decoder = JSONDecoder()
+        let valid = "https://lh3.googleusercontent.com/a/synthetic-avatar"
+        let payload = #"{"uid":"fixture","email":"member@example.invalid","photoURL":"\#(valid)"}"#
+        let identity = try decoder.decode(LiveProfile.Identity.self, from: Data(payload.utf8))
+        XCTAssertEqual(LiveProfile.Identity.googlePhotoURL(identity.photoURL)?.absoluteString, valid)
+
+        let older = #"{"uid":"fixture","email":"member@example.invalid"}"#
+        let withoutPhoto = try decoder.decode(LiveProfile.Identity.self, from: Data(older.utf8))
+        XCTAssertNil(LiveProfile.Identity.googlePhotoURL(withoutPhoto.photoURL))
+        for invalid in ["http://lh3.googleusercontent.com/picture", "https://lh3.googleusercontent.com.example.org/a",
+                        "https://other.example@lh3.googleusercontent.com/a", "file:///avatar.png"] {
+            XCTAssertNil(LiveProfile.Identity.googlePhotoURL(invalid))
+        }
+    }
+
     func testUnapprovedProfileNeverGrantsCapabilities() throws {
         let decoder = JSONDecoder()
         let guest = #"{"mode":"demo","identity":{"uid":"g","email":"guest@example.invalid"},"member":null,"preferences":{}}"#

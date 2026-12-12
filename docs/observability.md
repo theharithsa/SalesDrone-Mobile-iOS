@@ -4,7 +4,7 @@ SalesDrone uses the Dynatrace Mobile SDK and the mobile frontend configured by t
 
 ## Consent and identity
 
-The app starts with collection off. Open **Usage privacy** from sign-in or account settings and turn on **Share usage data** to opt in. Apply the consent choice before reporting actions, events or identity. Use the authenticated member’s email solely as the RUM user tag. Apply the tag on sign-in and restored authenticated opens. Clear it on logout, account change and withdrawal. The app leaves crash reporting and Session Replay off, including when these features are enabled in the tenant. Restrict event attributes and control names to bounded product vocabulary. Exclude lead names, customer email, search text, note text, filenames, raw URLs, bodies and tokens. [iOS user and session management](https://docs.dynatrace.com/latest/observe/mobile/ios/09-user-and-session)
+The app enables usage monitoring on launch unless the user previously turned it off. An explicit opt-out persists across updates and launches. Open **Usage privacy** from sign-in or account settings to change **Share usage data**. Only publish actions, events and identity once the SDK has applied the preference. Use the authenticated member’s email solely as the RUM user tag. Apply the tag on sign-in and restored authenticated opens. Clear it on logout, account change and withdrawal. The app leaves crash reporting and Session Replay off, including when these features are enabled in the tenant. Restrict event attributes and control names to bounded product vocabulary. Exclude lead names, customer email, search text, note text, filenames, raw URLs, bodies and tokens. [iOS user and session management](https://docs.dynatrace.com/latest/observe/mobile/ios/09-user-and-session)
 
 ## API attempts and business events
 
@@ -58,6 +58,8 @@ fetch bizevents, from: -15m
 Record the query window, build, safe operation, matching trace and span IDs, and the observed interaction or action. Keep local simulator evidence, beacon acceptance, searchable Grail events and verified trace links as distinct receipts. [dt-obs evidence guidance](../.agents/skills/dt-obs/references/verification.md)
 
 ## Verified in the tenant
+
+After the physical iPhone Air launched build 3 on 12 December 2026, the SalesDrone_iOS frontend returned 52 RUM events, including 10 actions, in a query starting at 05:25 UTC. The phone was running iOS 27.2.1 and had no saved usage-sharing choice. All three mobile API response business events in the verification query matched both a native HTTP trace and a `salesdrone-api` span by trace ID.
 
 On 11 December 2026 the iPhone 16 simulator made a read-only workspace request. At 18:15:09.771 UTC the second attempt returned HTTP 401. The query above matched its rejected `workspace.access` business event to the `salesdrone-api` span using the event’s `trace_id`. The same trace contained the ingress spans `GET /api/*` and `api.forward`. The first attempt produced a native RUM HTTP event whose trace matched its own API span. Authenticated CRM writes and the production member email tag still need a live test. [QA ledger](../qa/evidence.json)
 
