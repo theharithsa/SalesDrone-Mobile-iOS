@@ -5,11 +5,13 @@ import UniformTypeIdentifiers
 
 private struct LeadHeader: View {
     let lead: RepLead
+    @EnvironmentObject private var store: RepStore
     var body: some View {
+        let name = store.displayName(for: lead)
         HStack(spacing:12) {
-            RepMonogram(lead:lead,size:54)
+            RepMonogram(name: name, size:54)
             VStack(alignment:.leading,spacing:2) {
-                Text(lead.displayName).font(.title.weight(.semibold))
+                Text(name).font(.title.weight(.semibold))
                 Text(lead.company).font(.subheadline).foregroundStyle(.secondary)
             }
         }
@@ -53,6 +55,21 @@ struct LeadScreen: View {
                     VStack(alignment:.leading,spacing:0) {
                         LeadHeader(lead:lead).padding(.bottom,21)
                         Divider()
+                        ForEach(store.phoneContacts(for: lead)) { contact in
+                            HStack(spacing: 4) {
+                                LabeledContent(contact.label) {
+                                    if contact.value.isEmpty {
+                                        Text("Not provided").foregroundStyle(.secondary)
+                                    } else {
+                                        Text(verbatim: contact.value)
+                                            .accessibilityIdentifier(contact.id == "phone" ? "lead.phone" : "lead.phone.additional")
+                                    }
+                                }
+                                LeadCallButton(lead: lead, contacts: [contact], identifier: "lead.call", error: $actionError)
+                            }
+                            .frame(minHeight: 44)
+                            Divider()
+                        }
                         LabeledContent("Sales stage",value:lead.stage).padding(.vertical,12)
                         Divider()
                         LabeledContent("Assigned to",value:lead.assignedToUid == session.uid && session.uid != nil ? session.displayName : lead.assignedToUid == nil ? "Unassigned" : "Workspace member").padding(.vertical,12)
@@ -169,7 +186,7 @@ struct LeadScreen: View {
                 MobileTelemetry.action("Cancel")
             }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         } message: { lead in
-            Text("Pending outreach for " + lead.displayName + " will be cancelled. You can restore this lead from Archives.")
+            Text("Pending outreach for " + store.displayName(for: lead) + " will be cancelled. You can restore this lead from Archives.")
         }
         .repError($actionError)
         .navigationTitle("Lead").navigationBarTitleDisplayMode(.inline)
@@ -212,7 +229,9 @@ struct BookScreen: View {
     @State private var page = 0
     @State private var error: String?
     @State private var direction = 1
-    private var index: [RepLead] { store.leads.sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending } }
+    private var index: [RepLead] {
+        store.leads.sorted { store.displayName(for: $0).localizedCaseInsensitiveCompare(store.displayName(for: $1)) == .orderedAscending }
+    }
     private var pageCount: Int { max(1,(index.count + 2)/3) }
 
     var body: some View {
@@ -223,21 +242,26 @@ struct BookScreen: View {
                 Divider().padding(.top,26)
                 VStack(spacing:0) {
                     ForEach(Array(index.dropFirst(min(page,pageCount-1)*3).prefix(3))) { lead in
-                        Button {
-                            MobileTelemetry.action("Open lead from book")
-                            nav.push(.lead(lead.id))
-                        } label: {
-                            HStack(alignment:.top) {
-                                Text(String(lead.displayName.prefix(1))).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).frame(width:25,alignment:.leading)
-                                VStack(alignment:.leading,spacing:6) {
-                                    Text(lead.displayName).font(.headline)
-                                    Text(lead.company).font(.subheadline)
-                                    Text(lead.stage).font(.footnote.weight(.medium)).foregroundStyle(.tint)
-                                }
-                                Spacer()
-                                Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
-                            }.contentShape(Rectangle()).padding(.vertical,17)
-                        }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open lead from book"))
+                        let name = store.displayName(for: lead)
+                        HStack(spacing: 4) {
+                            Button {
+                                MobileTelemetry.action("Open lead from book")
+                                nav.push(.lead(lead.id))
+                            } label: {
+                                HStack(alignment:.top) {
+                                    Text(String(name.prefix(1))).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).frame(width:25,alignment:.leading)
+                                    VStack(alignment:.leading,spacing:6) {
+                                        Text(name).font(.headline)
+                                        Text(lead.company).font(.subheadline)
+                                        Text(lead.stage).font(.footnote.weight(.medium)).foregroundStyle(.tint)
+                                    }
+                                    Spacer()
+                                    Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+                                }.contentShape(Rectangle()).padding(.vertical,17)
+                            }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open lead from book"))
+                            LeadCallButton(lead: lead, contacts: store.phoneContacts(for: lead),
+                                           identifier: "leads.call", error: $error)
+                        }
                         Divider()
                     }
                 }.id(page)
@@ -335,7 +359,7 @@ struct LeadFilesScreen: View {
                         }
                         if files.isEmpty && !loading { Text("No files").foregroundStyle(.secondary) }
                     } header: {
-                        if let lead = store.lead(id) { Text([lead.displayName,lead.company].filter { !$0.isEmpty }.joined(separator:" · ")) }
+                        if let lead = store.lead(id) { Text([store.displayName(for: lead),lead.company].filter { !$0.isEmpty }.joined(separator:" · ")) }
                     } footer: {
                         Label("Only people with access to this lead can open its files.",systemImage:"lock").font(.footnote)
                     }
@@ -443,7 +467,7 @@ struct JourneyScreen: View {
                 List {
                     if let lead = store.lead(id) {
                         Section {
-                            Text([lead.displayName,lead.company].filter { !$0.isEmpty }.joined(separator:" · ")).font(.footnote).foregroundStyle(.secondary)
+                            Text([store.displayName(for: lead),lead.company].filter { !$0.isEmpty }.joined(separator:" · ")).font(.footnote).foregroundStyle(.secondary)
                             Text(stage).font(.title.weight(.semibold))
                         } footer: { Text("Current sales stage") }
                     }

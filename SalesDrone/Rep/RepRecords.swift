@@ -6,6 +6,9 @@ struct RepLead: Identifiable, Codable, Equatable {
     var company = ""
     var stage = "New"
     var phone = ""
+    var phoneNormalized: String?
+    var originalPhone: String?
+    var countryCode: String?
     var email = ""
     var source = ""
     var version = 1
@@ -14,6 +17,7 @@ struct RepLead: Identifiable, Codable, Equatable {
     var needsReview = false
     var archived = false
     var archivedAt: String?
+    var customFields: [String: RepFieldValue] = [:]
     var initials: String { String(displayName.split(separator: " ").prefix(2).compactMap(\.first)).uppercased() }
     var displayName: String { [name, company, phone].first { !$0.isEmpty } ?? "Unnamed lead" }
     var canContact: Bool { !doNotContact && !needsReview }
@@ -30,6 +34,10 @@ extension RepLead {
         stage = try fields.decode(String.self, forKey: .stage)
         version = try fields.decode(Int.self, forKey: .version)
         phone = try fields.decodeIfPresent(String.self, forKey: .phone) ?? ""
+        phoneNormalized = try fields.decodeIfPresent(String.self, forKey: .phoneNormalized)
+        originalPhone = try fields.decodeIfPresent(String.self, forKey: .originalPhone)
+        countryCode = try fields.decodeIfPresent(String.self, forKey: .countryCode)
+        customFields = try fields.decodeIfPresent([String: RepFieldValue].self, forKey: .customFields) ?? [:]
         email = try fields.decodeIfPresent(String.self, forKey: .email) ?? ""
         source = try fields.decodeIfPresent(String.self, forKey: .source) ?? ""
         assignedToUid = try fields.decodeIfPresent(String.self, forKey: .assignedToUid)
@@ -64,7 +72,11 @@ struct RepLeadPatch: Encodable {
         var result = lead
         result.name = name ?? lead.name
         result.company = company ?? lead.company
-        result.phone = phone ?? lead.phone
+        if let phone {
+            result.phone = phone
+            result.originalPhone = nil
+            result.phoneNormalized = nil
+        }
         result.email = email ?? lead.email
         result.source = source ?? lead.source
         result.stage = stage ?? lead.stage
@@ -155,14 +167,26 @@ struct RepActivityDraft: Encodable, Equatable {
 }
 
 struct RepSavedCall: Decodable { let lead: RepLead; let activity: RepActivity }
-enum RepFieldValue: Encodable, Equatable {
-    case text(String), number(Double), flag(Bool)
+enum RepFieldValue: Codable, Equatable {
+    case text(String), number(Double), flag(Bool), selections([String]), empty
+
+    init(from decoder: Decoder) throws {
+        let box = try decoder.singleValueContainer()
+        if box.decodeNil() { self = .empty }
+        else if let text = try? box.decode(String.self) { self = .text(text) }
+        else if let flag = try? box.decode(Bool.self) { self = .flag(flag) }
+        else if let number = try? box.decode(Double.self) { self = .number(number) }
+        else { self = .selections(try box.decode([String].self)) }
+    }
+
     func encode(to encoder: Encoder) throws {
         var box = encoder.singleValueContainer()
         switch self {
         case .text(let text): try box.encode(text)
         case .number(let number): try box.encode(number)
         case .flag(let flag): try box.encode(flag)
+        case .selections(let values): try box.encode(values)
+        case .empty: try box.encodeNil()
         }
     }
 }
@@ -180,6 +204,7 @@ struct RepFields: Decodable {
     let labels: [String: String]?
     let hiddenFields: [String]?
     let customFields: [RepCustomField]?
+    let headerFields: [String]?
 }
 enum RepIssue: String, LocalizedError {
     case signedOut = "Sign in again to continue."

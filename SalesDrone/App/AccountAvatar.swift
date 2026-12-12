@@ -5,8 +5,18 @@ struct AccountAvatar: View {
     var size: CGFloat = 46
 
     var body: some View {
+        AccountAvatarImage(name: session.displayName, photoURL: session.profilePhotoURL, size: size)
+    }
+}
+
+struct AccountAvatarImage: View {
+    let name: String
+    let photoURL: URL?
+    let size: CGFloat
+
+    var body: some View {
         Group {
-            if let url = session.profilePhotoURL {
+            if let url = photoURL {
                 AsyncImage(url: url) { phase in
                     if case .success(let image) = phase {
                         image.renderingMode(.original).resizable().scaledToFill()
@@ -26,7 +36,7 @@ struct AccountAvatar: View {
     }
 
     private var initials: some View {
-        let letters = session.displayName.split(separator: " ").prefix(2).compactMap(\.first)
+        let letters = name.split(whereSeparator: \.isWhitespace).prefix(2).compactMap(\.first)
         return Text(String(letters).uppercased())
             .font(size < 32 ? .caption.weight(.semibold) : .headline)
             .foregroundStyle(.primary)

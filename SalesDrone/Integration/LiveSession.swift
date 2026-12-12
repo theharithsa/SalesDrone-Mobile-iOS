@@ -28,7 +28,13 @@ final class LiveSession {
         #if canImport(FirebaseCore) && canImport(FirebaseAuth) && canImport(FirebaseAppCheck) && canImport(GoogleSignIn)
         guard isConfigured, let user = Auth.auth().currentUser, user.uid == uid,
               let google = user.providerData.first(where: { $0.providerID == "google.com" }) else { return nil }
-        return LiveProfile.Identity.googlePhotoURL((google.photoURL ?? user.photoURL)?.absoluteString)
+        if let signedIn = GIDSignIn.sharedInstance.currentUser, signedIn.userID == google.uid,
+           let photo = signedIn.profile?.imageURL(withDimension: 144),
+           let url = LiveProfile.Identity.googlePhotoURL(photo.absoluteString) {
+            return url
+        }
+        return LiveProfile.Identity.googlePhotoURL(google.photoURL?.absoluteString)
+            ?? LiveProfile.Identity.googlePhotoURL(user.photoURL?.absoluteString)
         #else
         return nil
         #endif

@@ -84,7 +84,25 @@ private final class RepContractStub: URLProtocol {
         let lead = #"{"id":"live-lead","name":"Contract contact","version":2,"stage":"Working","assignedToUid":null}"#
         let activity = #"{"id":"only-activity","leadId":"live-lead","type":"call","notes":"Fixture","createdAt":"2026-12-11T04:12:55.459Z"}"#
         let body: String
+        var status = 200
+        let testingCall = request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-call"
+        if testingCall {
+            XCTAssertEqual(request.httpMethod, "GET", "Opening Phone must only read the lead.")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Firebase-AppCheck"), "fixture-attestation")
+        }
         switch (request.httpMethod,url.path) {
+        case ("GET","/api/v1/leads") where testingCall:
+            let rows = ["changed", "suppressed", "revoked"].map { id in
+                #"{"id":"\#(id)","name":"Contact","version":1,"stage":"Working","phone":"+12025550111"}"#
+            }
+            body = "{\"items\":[\(rows.joined(separator: ","))]}"
+        case ("GET","/api/v1/leads/changed"):
+            body = #"{"id":"changed","name":"Contact","version":2,"stage":"Working","phone":"+12025550122"}"#
+        case ("GET","/api/v1/leads/suppressed"):
+            body = #"{"id":"suppressed","name":"Contact","version":2,"stage":"Working","phone":"+12025550111","doNotContact":true}"#
+        case ("GET","/api/v1/leads/revoked"):
+            status = 403
+            body = #"{"error":{"code":"FORBIDDEN","message":"Access revoked."}}"#
         case ("GET","/api/v1/leads"): body = "{\"items\":[\(lead)],\"nextCursor\":null}"
         case ("GET","/api/v1/tasks"): body = #"{"items":[],"nextCursor":null}"#
         case ("GET","/api/v1/field-options"): body = #"{"values":{"stage":["Working"],"outcome":["Connected"]}}"#
@@ -103,7 +121,7 @@ private final class RepContractStub: URLProtocol {
             body = "{\"lead\":\(lead),\"activity\":\(activity)}"
         default: client?.urlProtocol(self,didFailWithError:URLError(.unsupportedURL)); return
         }
-        let response = HTTPURLResponse(url:url,statusCode:200,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"application/json"])!
+        let response = HTTPURLResponse(url:url,statusCode:status,httpVersion:"HTTP/1.1",headerFields:["Content-Type":"application/json"])!
         client?.urlProtocol(self,didReceive:response,cacheStoragePolicy:.notAllowed)
         client?.urlProtocol(self,didLoad:Data(body.utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -112,6 +130,35 @@ private final class RepContractStub: URLProtocol {
 }
 
 extension RepStoreTests {
+    func testLiveCallPreflightReadsCurrentNumberAndRespectsRevocation() async throws {
+        let (defaults, name) = try isolated()
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = RepStore(defaults: defaults)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [RepContractStub.self]
+        let api = SalesDroneAPI(baseURL: URL(string: "https://rep.example/api/v1")!, configuration: config) { _ in
+            .init(idToken: "fixture-call", appCheckToken: "fixture-attestation")
+        }
+        await store.startLive(api: api)
+        XCTAssertNil(store.loadError)
+        XCTAssertEqual(store.leads.count, 3)
+        XCTAssertTrue(store.leads.allSatisfy { store.phoneContacts(for: $0).first?.dialValue == "+12025550111" })
+
+        let changed = try await store.leadForCall("changed")
+        XCTAssertEqual(store.phoneContacts(for: changed).first?.dialValue, "+12025550122")
+        let suppressed = try await store.leadForCall("suppressed")
+        XCTAssertTrue(suppressed.doNotContact)
+        XCTAssertNil(store.phoneContacts(for: suppressed).first?.dialValue)
+        do {
+            _ = try await store.leadForCall("revoked")
+            XCTFail("A revoked lead remained callable.")
+        } catch {
+            XCTAssertEqual((error as? APIError)?.status, 403)
+        }
+        XCTAssertNil(store.lead("revoked"))
+        XCTAssertTrue(store.activities.isEmpty)
+    }
+
     func testLiveRetryReusesWriteIdentityAndKeepsDemoSeparate() async throws {
         let (defaults,name) = try isolated()
         defer { defaults.removePersistentDomain(forName:name) }

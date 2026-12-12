@@ -1,6 +1,6 @@
 # SalesDrone for iPhone · 1.0 release candidate
 
-The Xcode scheme is **SalesDrone**, the bundle ID is `com.salesdrone.app`, the marketing version is **1.0** and the current iPhone test build is **3**. The app targets iPhone on iOS 16.0 and later. The demo uses fictional records stored on the phone. Live access requires an approved Google workspace account.
+The Xcode scheme is **SalesDrone**, the bundle ID is `com.salesdrone.app`, the marketing version is **1.0** and the current iPhone test build is **4**. The app targets iPhone on iOS 16.0 and later. The demo uses fictional records stored on the phone. Live access requires an approved Google workspace account.
 
 ## App Store listing draft
 

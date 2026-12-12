@@ -36,9 +36,10 @@ private struct EntryToolbar: ViewModifier {
 
 private struct EntryIdentity: View {
     let lead: RepLead
+    @EnvironmentObject private var store: RepStore
     var body: some View {
         VStack(alignment:.leading,spacing:3) {
-            Text(lead.displayName).font(.title.weight(.semibold))
+            Text(store.displayName(for: lead)).font(.title.weight(.semibold))
             Text(lead.company).font(.subheadline).foregroundStyle(.secondary)
         }.listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top:4,leading:0,bottom:0,trailing:0))
