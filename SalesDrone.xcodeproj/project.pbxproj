@@ -11,6 +11,7 @@
 		5ABFF5980851905139F4FACD /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5305A07A21A2D43F02324703 /* FirebaseCore */; };
 		90409310405F937AB96536EC /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 603313338C89AC493269FB4D /* ZIPFoundation */; };
 		96C7C181F432AA39A2A9E27E /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 6B2AC71C2CC4E34F5E31D115 /* FirebaseAuth */; };
+		AF87CA340E0546EAB89040EB /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 52C8282A45AC439E93DAC12A /* FirebaseMessaging */; };
 		ABCA7332515F4229B509F817 /* Dynatrace in Frameworks */ = {isa = PBXBuildFile; productRef = 283D1743EAF34E82AF585503 /* Dynatrace */; };
 		C2B009278E32684C698B2C61 /* FirebaseAppCheck in Frameworks */ = {isa = PBXBuildFile; productRef = 106BC96BADF8882DE1EED3D2 /* FirebaseAppCheck */; };
 /* End PBXBuildFile section */
@@ -78,6 +79,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				96C7C181F432AA39A2A9E27E /* FirebaseAuth in Frameworks */,
+				AF87CA340E0546EAB89040EB /* FirebaseMessaging in Frameworks */,
 				5ABFF5980851905139F4FACD /* FirebaseCore in Frameworks */,
 				C2B009278E32684C698B2C61 /* FirebaseAppCheck in Frameworks */,
 				097381629F0A92600A449134 /* GoogleSignIn in Frameworks */,
@@ -164,6 +166,7 @@
 			name = SalesDrone;
 			packageProductDependencies = (
 				6B2AC71C2CC4E34F5E31D115 /* FirebaseAuth */,
+				52C8282A45AC439E93DAC12A /* FirebaseMessaging */,
 				5305A07A21A2D43F02324703 /* FirebaseCore */,
 				106BC96BADF8882DE1EED3D2 /* FirebaseAppCheck */,
 				A5F0D03883008FF113C55130 /* GoogleSignIn */,
@@ -315,10 +318,11 @@
 		06843137F8EE843C929962AD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				SALESDRONE_APNS_ENVIRONMENT = development;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/SalesDrone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) *.swift.orig";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -467,10 +471,11 @@
 		7D7F2B6C82BDAAEC40DC26EE /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				SALESDRONE_APNS_ENVIRONMENT = production;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = Config/SalesDrone.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				EXCLUDED_SOURCE_FILE_NAMES = "$(inherited) *.swift.orig";
 				GENERATE_INFOPLIST_FILE = NO;
@@ -625,6 +630,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAuth;
+		};
+		52C8282A45AC439E93DAC12A /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA234FB61D51E6AFA7209B7F /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
 		};
 		A5F0D03883008FF113C55130 /* GoogleSignIn */ = {
 			isa = XCSwiftPackageProductDependency;

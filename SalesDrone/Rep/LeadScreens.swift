@@ -12,8 +12,33 @@ private struct LeadHeader: View {
             RepMonogram(name: name, size:54)
             VStack(alignment:.leading,spacing:2) {
                 Text(name).font(.title.weight(.semibold))
-                Text(lead.company).font(.subheadline).foregroundStyle(.secondary)
+                if let header = store.fieldConfig?.headerFields, !header.isEmpty {
+                    ForEach(header.filter { $0 != "name" && store.fieldConfig?.hiddenFields?.contains($0) != true }, id: \.self) {
+                        key in
+                        let value = LeadCriteria.values(lead, key).joined(separator: ", ")
+                        if !value.isEmpty { Text(value).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                } else if store.fieldConfig?.hiddenFields?.contains("company") != true {
+                    Text(lead.company).font(.subheadline).foregroundStyle(.secondary)
+                }
             }
+        }
+    }
+}
+
+enum LeadHistoryItem: Identifiable {
+    case activity(RepActivity), task(RepTask)
+
+    var id: String {
+        switch self {
+        case .activity(let event): "activity-" + event.id
+        case .task(let task): "task-" + task.id
+        }
+    }
+    var recordedAt: Date? {
+        switch self {
+        case .activity(let event): event.imported == true ? nil : event.createdAt
+        case .task(let task): task.createdAt
         }
     }
 }
@@ -28,7 +53,9 @@ struct LeadScreen: View {
     @State private var error: String?
     @State private var unavailable = false
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var activity = "Comments"
+    @State private var activity = "All"
+    @State private var linkedTasks: [RepTask] = []
+    @State private var taskHistoryError: String?
     @State private var commenting = false
     @State private var editing: RepLead?
     @State private var archiveCandidate: RepLead?
@@ -39,7 +66,14 @@ struct LeadScreen: View {
     private var events: [RepActivity] {
         store.activities.filter {
             $0.leadId == id && (activity == "All" || $0.type == ["Comments":"note","Calls":"call","More":"change"][activity])
-        }.sorted { $0.createdAt > $1.createdAt }
+        }.sorted { ($0.imported == true ? Date.distantPast : $0.createdAt) > ($1.imported == true ? Date.distantPast : $1.createdAt) }
+    }
+
+    private var history: [LeadHistoryItem] {
+        let entries =
+            events.map(LeadHistoryItem.activity)
+            + (activity == "All" ? linkedTasks.map(LeadHistoryItem.task) : [])
+        return entries.sorted { ($0.recordedAt ?? .distantPast) > ($1.recordedAt ?? .distantPast) }
     }
 
     private var activityPicker: some View {
@@ -72,28 +106,58 @@ struct LeadScreen: View {
                         }
                         LabeledContent("Sales stage",value:lead.stage).padding(.vertical,12)
                         Divider()
-                        LabeledContent("Assigned to",value:lead.assignedToUid == session.uid && session.uid != nil ? session.displayName : lead.assignedToUid == nil ? "Unassigned" : "Workspace member").padding(.vertical,12)
+                        LeadOwnerName(lead: lead).padding(.vertical, 12)
                         Divider()
                         if !lead.canContact {
                             Label(lead.doNotContact ? "Do not contact" : "Contact details need review",systemImage:"exclamationmark.circle").font(.subheadline).padding(.top,12)
                         }
+                        LeadAttributes(lead: lead).padding(.vertical, 12)
                         Text("Conversation").font(.title2.bold()).padding(.top,24).padding(.bottom,11)
                         if typeSize.isAccessibilitySize { activityPicker.pickerStyle(.menu) }
                         else { activityPicker.pickerStyle(.segmented) }
-                        if events.isEmpty { Text("No activity in this view").foregroundStyle(.secondary).padding(.vertical,22) }
-                        ForEach(events) { event in
+                        if history.isEmpty { Text("No activity in this view").foregroundStyle(.secondary).padding(.vertical, 22) }
+                        ForEach(history) { item in
+                            switch item {
+                            case .activity(let event):
                             VStack(alignment:.leading,spacing:8) {
-                                Text(event.createdAt.formatted(date:.abbreviated,time:.shortened)).font(.footnote).foregroundStyle(.secondary)
+                                    Text(
+                                        event.imported == true
+                                            ? "Original date not recorded"
+                                            : event.createdAt.formatted(date: .abbreviated, time: .shortened)
+                                    ).font(.footnote).foregroundStyle(.secondary)
                                 if let outcome = event.outcome {
                                     Text([outcome,event.disposition].compactMap { $0 }.filter { $0 != "None" }.joined(separator:" · ")).font(.headline)
                                 }
                                 if !event.notes.isEmpty { Text(event.notes).font(.body) }
+                                    if event.autoReminder != nil
+                                        || (["call", "note"].contains(event.type) && session.can("activities:write")
+                                            && (session.isAdmin || event.actorUid == session.uid))
+                                    {
+                                        NavigationLink("Review activity") { ActivityEditor(event: event) }
+                                            .withCustomInstrumentationConfig(
+                                                .useControlName("Review activity"), .doNotReportStateVariable)
+                                    }
                                 if event.actorUid != nil, event.actorUid == session.uid {
                                     Text(session.displayName).font(.footnote.weight(.semibold))
                                 }
                             }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,15)
+                            case .task(let task):
+                                NavigationLink {
+                                    TaskDetailView(task: task)
+                                } label: {
+                                    VStack(alignment: .leading) {
+                                        Text(
+                                            task.createdAt?.formatted(date: .abbreviated, time: .shortened)
+                                                ?? "Created date not recorded"
+                                        ).font(.footnote).foregroundStyle(.secondary)
+                                        LabeledContent(task.title, value: task.state)
+                                    }
+                                }.padding(.vertical, 8).withCustomInstrumentationConfig(
+                                    .useControlName("Open linked task"), .doNotReportStateVariable)
+                            }
                             Divider()
                         }
+                        if activity == "All", let taskHistoryError { Text(taskHistoryError).foregroundStyle(.secondary) }
                         if session.can("activities:write") {
                             Button {
                                 MobileTelemetry.action("Add comment")
@@ -145,7 +209,11 @@ struct LeadScreen: View {
                             Button {
                                 MobileTelemetry.action("Log call")
                                 nav.present(.logCall(id))
-                            } label: { HStack { Image(systemName:"phone"); Text("Log call") } }
+                            } label: {
+                                HStack {
+                                    Image(systemName: "phone"); Text("Log call")
+                                }
+                            }.withCustomInstrumentationConfig(.useControlName("Select lead"), .doNotReportStateVariable)
                                 .disabled(!lead.canContact).accessibilityIdentifier("lead.logCall").withCustomInstrumentationConfig(.useControlName("Log call"))
                         }
                     }
@@ -159,7 +227,11 @@ struct LeadScreen: View {
                             Button {
                                 MobileTelemetry.action("Set reminder")
                                 nav.present(.reminder(id))
-                            } label: { HStack { Image(systemName:"bell"); Text("Set reminder") } }
+                            } label: {
+                                HStack {
+                                    Image(systemName: "bell"); Text("Set reminder")
+                                }
+                            }.withCustomInstrumentationConfig(.useControlName("Select lead"), .doNotReportStateVariable)
                                 .accessibilityIdentifier("lead.reminder").withCustomInstrumentationConfig(.useControlName("Set reminder"))
                         }
                     }
@@ -211,7 +283,22 @@ struct LeadScreen: View {
     private func reload() async {
         if !store.isDemo { loaded = nil }
         error = nil
-        do { try await store.loadDetail(id); unavailable = false; loaded = id }
+        do {
+            try await store.loadDetail(id)
+            unavailable = false
+            loaded = id
+            do {
+                let fresh = try await store.tasks(forLead: id)
+                try Task.checkCancellation()
+                linkedTasks = fresh
+                taskHistoryError = nil
+            } catch {
+                if !Task.isCancelled {
+                    linkedTasks = []
+                    taskHistoryError = "Linked tasks could not be loaded. " + error.localizedDescription
+                }
+            }
+        }
         catch is CancellationError {}
         catch {
             if let e = error as? APIError, [401,403,404].contains(e.status) { unavailable = true }
@@ -314,6 +401,8 @@ struct LeadFilesScreen: View {
     @State private var clientFolder: URL?
     @EnvironmentObject private var session: AppSession
     @State private var choosingFile = false
+    @State private var transfer: Task<Void, Never>?
+    @State private var removal: RepFile?
     @State private var upload: Upload?
     private struct Upload { let name: String; let bytes: Data; let key = UUID() }
     private let allowedTypes: [UTType] = ["pdf","png","jpg","jpeg","gif","webp","txt","csv","doc","docx","xls","xlsx","ppt","pptx"].compactMap { UTType(filenameExtension:$0) }
@@ -331,12 +420,13 @@ struct LeadFilesScreen: View {
                             LabeledContent("File",value:upload.name)
                             Button(busy ? "Uploading…" : "Upload") {
                                 MobileTelemetry.action("Upload attachment")
-                                Task { await send(upload) }
+                                transfer = Task { await send(upload) }
                             }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Upload attachment"))
                             Button("Cancel",role:.cancel) {
                                 MobileTelemetry.action("Cancel")
+                                transfer?.cancel()
                                 self.upload = nil
-                            }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Cancel"))
+                            }.withCustomInstrumentationConfig(.useControlName("Cancel"))
                         }
                     }
                     Section {
@@ -350,11 +440,20 @@ struct LeadFilesScreen: View {
                                 }
                                 Spacer()
                                 Menu {
+                                    if session.can("leads:edit") {
+                                        Button("Delete attachment", role: .destructive) {
+                                            MobileTelemetry.action("Delete attachment")
+                                            removal = file
+                                        }.withCustomInstrumentationConfig(
+                                            .useControlName("Delete attachment"), .doNotReportStateVariable)
+                                    }
                                     Button("Open file") {
                                         MobileTelemetry.action("Open file")
                                         Task { await open(file) }
-                                    }.withCustomInstrumentationConfig(.useControlName("Open file"))
-                                } label: { Label("File actions", systemImage: "ellipsis") }.labelStyle(.iconOnly).disabled(busy || file.state != "Ready").withCustomInstrumentationConfig(.useControlName("File actions"))
+                                    }.disabled(file.state != "Ready").withCustomInstrumentationConfig(.useControlName("Open file"))
+                                } label: {
+                                    Label("File actions", systemImage: "ellipsis")
+                                }.labelStyle(.iconOnly).disabled(busy).withCustomInstrumentationConfig(.useControlName("File actions"))
                             }.padding(.vertical,9)
                         }
                         if files.isEmpty && !loading { Text("No files").foregroundStyle(.secondary) }
@@ -393,8 +492,23 @@ struct LeadFilesScreen: View {
                 upload = Upload(name:url.lastPathComponent,bytes:data)
             } catch { if (error as NSError).code != NSUserCancelledError { failure(error) } }
         }
+            .confirmationDialog(
+                "Delete attachment?", isPresented: Binding(get: { removal != nil }, set: { if !$0 { removal = nil } }),
+                presenting: removal
+            ) { file in
+                Button("Delete attachment", role: .destructive) {
+                    MobileTelemetry.action("Delete attachment")
+
+                    Task { do { try await store.removeFile(file, leadID: id); await reload() } catch { failure(error) } }
+                }.withCustomInstrumentationConfig(.useControlName("Delete attachment"), .doNotReportStateVariable)
+                Button("Cancel", role: .cancel) {
+                    MobileTelemetry.action("Cancel")
+                }.withCustomInstrumentationConfig(.useControlName("Cancel"), .doNotReportStateVariable)
+            }
         .quickLookPreview($preview)
-        .onDisappear { clearPreview() }
+            .onDisappear {
+                transfer?.cancel(); clearPreview()
+            }
         .repError($error)
     }
     private func send(_ selection: Upload) async {
@@ -404,6 +518,9 @@ struct LeadFilesScreen: View {
         do {
             try await store.uploadFile(leadID:id,filename:selection.name,bytes:selection.bytes,key:selection.key)
             upload = nil
+            await reload()
+        } catch is CancellationError {
+            if self.upload?.key == selection.key { self.upload = nil }
             await reload()
         } catch { failure(error) }
     }

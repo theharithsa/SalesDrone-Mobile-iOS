@@ -1,6 +1,10 @@
 # SalesDrone for iPhone · 1.0 release candidate
 
-The Xcode scheme is **SalesDrone**, the bundle ID is `com.salesdrone.app`, the marketing version is **1.0** and the current iPhone test build is **8**. The app targets iPhone on iOS 16.0 and later. The demo uses fictional records stored on the phone. Live access requires an approved Google workspace account.
+The Xcode scheme is **SalesDrone**, the bundle ID is `com.salesdrone.app`, the marketing version is **1.0** and the simulator candidate is **build 9** and the last physical iPhone test build is **8**. The app targets iPhone on iOS 16.0 and later. The demo uses fictional records stored on the phone. Live access requires an approved Google workspace account.
+
+## Build 9 simulator review
+
+Open Today with a restored account to see scoped workspace totals and the 14-day trend before the agenda. Use Leads to open a company and select one of its records. The feature guide lists the native paths for rep, pilot and administrator workflows. Physical tests of build 9 start after simulator review. For remote reminders, provision the Push Notifications entitlement, configure the appropriate APNs key in Firebase, and release the matching server notification payload. [Feature guide](web-and-iphone.md) · [Server pull request](https://github.com/theharithsa/SalesDrone/pull/324)
 
 ## App Store listing draft
 

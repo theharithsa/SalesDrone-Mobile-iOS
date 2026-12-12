@@ -1,5 +1,12 @@
 # SalesDrone iOS handoff
 
+## Build 9 workspace review
+
+The simulator candidate opens on the authorized server dashboard. Tasks, callbacks and recent enquiries follow the metrics. Company drilldowns, compound lead filters, batch preview, lead history, tasks, pilot email, spreadsheet review and the admin screens use SwiftUI and the existing v1 endpoints. Keep synthetic accounts confined to the Debug simulator transport. The same build can reach the production API only when separately configured and signed.
+
+Run both test targets on an iPhone Air and an iPhone 15 Pro. Inspect the preserved dashboard screenshot, open a company and its lead, send a preference change with the fixture account, and check that a read-only account cannot reach administrative controls. The next physical check covers authenticated workflows and an APNs reminder with the proper signing profile and Firebase APNs key. [Feature guide](../../docs/web-and-iphone.md) · [Server review](https://github.com/theharithsa/SalesDrone/pull/324)
+
+
 The owner approved design revision 3 and its motion walkthrough on 11 December 2026. The runnable app is [SalesDrone.xcodeproj](../../SalesDrone.xcodeproj). The project has a shared SalesDrone scheme, an iOS 16 deployment target, SwiftUI screens, a native unit-test target and a UI-test target. [Run and configure the app](../../README.md) · [Screen designs](../../design/ios/SalesDrone-iOS-design-review.pdf) · [Motion walkthrough](../../design/ios/SalesDrone-iOS-motion-review.mp4)
 
 ## Implemented

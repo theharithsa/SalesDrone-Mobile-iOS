@@ -2,6 +2,7 @@ import Dynatrace
 import SwiftUI
 
 struct AccountSettings: View {
+    @EnvironmentObject private var push: SalesDronePush
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var rep: RepStore
@@ -20,6 +21,10 @@ struct AccountSettings: View {
                 }.padding(.vertical, 4)
             }
             Section("Personal") {
+                NavigationLink("Email preferences") { WorkspaceSettingsEditor(kind: .mail) }.withCustomInstrumentationConfig(
+                    .useControlName("Email preferences"), .doNotReportStateVariable)
+                NavigationLink("Push notifications") { PushSettings() }.withCustomInstrumentationConfig(
+                    .useControlName("Push notifications"), .doNotReportStateVariable)
                 NavigationLink(value: AppRoute.appearance) { Label("Appearance & time", systemImage: "circle.lefthalf.filled") }
                     .accessibilityIdentifier("settings.appearance")
                 NavigationLink(value: AppRoute.followUpPreferences) { Label("Follow-up preferences", systemImage: "clock.arrow.circlepath") }
@@ -31,7 +36,7 @@ struct AccountSettings: View {
             Section("Privacy") {
                 NavigationLink { MonitoringSettings().trackDestination("Open usage privacy") } label: {
                     Label("Usage privacy", systemImage: "hand.raised")
-                }
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
             }
             Section("Help") {
                 NavigationLink(value: AppRoute.about) { Label("About SalesDrone", systemImage: "info.circle") }
@@ -45,7 +50,9 @@ struct AccountSettings: View {
         .confirmationDialog("Sign out of SalesDrone?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {
                 MobileTelemetry.action("Confirm sign out")
-                session.signOut(rep: rep)
+                Task {
+                    try? await push.disable(session); session.signOut(rep: rep)
+                }
             }.withCustomInstrumentationConfig(.useControlName("Confirm sign out"))
             Button("Cancel", role: .cancel) {
                 MobileTelemetry.action("Cancel")
@@ -91,7 +98,9 @@ struct AboutView: View {
                 Button {
                     MobileTelemetry.action("Open SalesDrone website")
                     openURL(Self.website)
-                } label: { Label("Open SalesDrone on the web", systemImage: "globe") }
+                } label: {
+                    Label("Open SalesDrone on the web", systemImage: "globe")
+                }.withCustomInstrumentationConfig(.useControlName("Select workspace"), .doNotReportStateVariable)
                     .accessibilityAddTraits(.isLink)
                     .accessibilityIdentifier("about.website")
                     .withCustomInstrumentationConfig(.useControlName("Open SalesDrone website"))
@@ -117,7 +126,9 @@ struct AboutView: View {
                 Button {
                     MobileTelemetry.action("Open Firebase privacy")
                     openURL(Self.firebasePrivacy)
-                } label: { Label("Firebase privacy information", systemImage: "arrow.up.right.square") }
+                } label: {
+                    Label("Firebase privacy information", systemImage: "arrow.up.right.square")
+                }.withCustomInstrumentationConfig(.useControlName("Select workspace"), .doNotReportStateVariable)
                     .accessibilityAddTraits(.isLink)
                     .withCustomInstrumentationConfig(.useControlName("Open Firebase privacy"))
             }
@@ -170,7 +181,7 @@ struct AppearanceSettings: View {
                                 specimen(mode)
                                 Text(mode.rawValue.capitalized).font(.subheadline)
                             }
-                        }
+                        }.withCustomInstrumentationConfig(.useControlName("Select workspace"), .doNotReportStateVariable)
                         .buttonStyle(.plain)
                         .accessibilityLabel(mode.rawValue.capitalized)
                         .accessibilityAddTraits(draft.appearance == mode ? .isSelected : [])
@@ -197,7 +208,7 @@ struct AppearanceSettings: View {
                 Toggle("Book mode", isOn: $draft.bookMode.trackingSelection("Book mode")).withCustomInstrumentationConfig(.useControlName("Book mode"), .doNotReportStateVariable)
                 NavigationLink { TimeZoneSelector(selection: $draft.timezone).trackDestination("Open time zones") } label: {
                     LabeledContent("Time zone", value: draft.timezone)
-                }
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
             }
             if let failure { Text(failure).foregroundStyle(.red) }
         }

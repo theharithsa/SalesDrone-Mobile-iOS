@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct SalesDroneApp: App {
+    @UIApplicationDelegateAdaptor(SalesDronePush.self) private var push
     @StateObject private var session: AppSession
     @StateObject private var rep: RepStore
     private let defaults: UserDefaults
@@ -12,7 +13,12 @@ struct SalesDroneApp: App {
         if let suite = ProcessInfo.processInfo.environment["SALESDRONE_UI_TEST_SUITE"],
            suite.hasPrefix("SalesDrone.UITests."), let isolated = UserDefaults(suiteName: suite) {
             defaults = isolated
+                #if targetEnvironment(simulator)
+                    let fixture = SimulatorWorkspace(environment: ProcessInfo.processInfo.environment)
+                    _session = StateObject(wrappedValue: AppSession(defaults: isolated, enableLive: false, auth: fixture))
+                #else
             _session = StateObject(wrappedValue: AppSession(defaults: isolated, enableLive: false))
+                #endif
             _rep = StateObject(wrappedValue: RepStore(defaults: isolated))
             return
         }
@@ -27,13 +33,17 @@ struct SalesDroneApp: App {
     var body: some Scene {
         WindowGroup {
             SessionRoot()
+                .environmentObject(push)
                 .environmentObject(session)
                 .environmentObject(rep)
                 .defaultAppStorage(defaults)
                 .environment(\.timeZone, TimeZone(identifier: session.preferences.timezone) ?? .current)
                 .preferredColorScheme((session.preview ?? session.preferences).appearance.scheme)
                 .tint((session.preview ?? session.preferences).accent.color)
-                .task { await session.restore(rep: rep) }
+                .task {
+                    await session.restore(rep: rep); push.connect(session)
+                }
+                .onValueChange(of: session.uid) { _ in push.connect(session) }
                 .onOpenURL { _ = session.auth.handle($0) }
                 .onValueChange(of: phase) { phase in
                     if phase == .active {
@@ -114,6 +124,8 @@ private struct LaunchSplash: View {
 }
 
 private struct SalesDroneTabs: View {
+    @EnvironmentObject private var push: SalesDronePush
+    @EnvironmentObject private var session: AppSession
     @StateObject private var navigation = AppNavigation()
     @State private var searchPresented = false
 
@@ -126,6 +138,16 @@ private struct SalesDroneTabs: View {
             }
             .presentationDragIndicator(.visible)
         }
+            .task(id: push.destination) {
+                if let route = push.destination, session.mode == .live {
+                    switch route {
+                    case .task: navigation.select(.tasks)
+                    case .lead: navigation.select(.leads)
+                    default: return
+                    }
+                    navigation.popToRoot(); navigation.push(route); push.consume()
+                }
+            }
         .environmentObject(navigation)
     }
 
@@ -167,6 +189,9 @@ private struct SalesDroneTabs: View {
             }
             .navigationDestination(for: AppRoute.self) { route in
                 switch route {
+                case .companies: CompaniesScreen()
+                case let .filteredLeads(field, value, title): FilteredLeadsScreen(field: field, value: value, title: title)
+                case .task(let id): TaskDestination(id: id)
                 case .settings: AccountSettings()
                 case .appearance: AppearanceSettings()
                 case .followUpPreferences: FollowUpPreferences()

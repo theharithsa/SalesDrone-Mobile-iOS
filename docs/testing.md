@@ -29,6 +29,12 @@ creation; path, collision and lock tests still run. Missing review commits produ
 a warning when Git history is available; fetch history or review and refresh the
 continuation. Source archives can validate without Git history.
 
+## Build 9 workspace checks
+
+Use the SalesDrone scheme, the iPhone Air on iOS 27.2 and the iPhone 15 Pro on iOS 17.5. The workspace UI tests inject a simulator-only account and HTTP transport. Its dashboard reports 1,300 leads while its directory serves a single synthetic record. The Today assertion catches use of a directory page as a workspace total. The tests also open a company’s lead, read and reply to a pilot email, persist email preferences, and exercise a viewer's permissions. The isolated transport serves only its own fixture host. [Simulator scenarios](../SalesDroneUITests/WorkspaceParityUITests.swift) · [Unit tests](../SalesDroneTests/WorkspaceParityTests.swift)
+
+Use a signed push-capable build and Firebase APNs credentials to test a real notification after simulator review. Confirm a physical tap opens the authorized record, then disable alerts or sign out and verify that delivery stops. [Companion server change](https://github.com/theharithsa/SalesDrone/pull/324)
+
 ## iPhone compatibility
 
 ### Public source check

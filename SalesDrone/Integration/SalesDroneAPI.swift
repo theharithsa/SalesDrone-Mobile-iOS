@@ -28,6 +28,7 @@ struct LiveProfile: Decodable {
 
     struct Member: Decodable {
         struct LeadFeatureAccess: Decodable {
+            var intelligence: Bool? = nil
             let export: Bool
         }
         let uid: String
@@ -55,6 +56,7 @@ struct LiveProfile: Decodable {
         let moveWeekends: Bool?
     }
 
+    var emailBeta: Bool? = nil
     let identity: Identity
     let mode: String
     let invitation: Invitation?
