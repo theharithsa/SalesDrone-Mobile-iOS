@@ -80,10 +80,10 @@ struct RepUnavailable: View {
 }
 
 struct RepMonogram: View {
-    let lead: RepLead
+    let name: String
     var size: CGFloat = 42
     var body: some View {
-        Text(lead.initials)
+        Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased())
             .font(size > 45 ? .headline : .subheadline.weight(.semibold))
             .frame(width:size,height:size)
             .background(Color(uiColor:.tertiarySystemFill),in:RoundedRectangle(cornerRadius:6))
@@ -93,11 +93,13 @@ struct RepMonogram: View {
 
 private struct LeadRow: View {
     let lead: RepLead
+    @EnvironmentObject private var store: RepStore
     var body: some View {
+        let name = store.displayName(for: lead)
         HStack(spacing:13) {
-            RepMonogram(lead:lead)
+            RepMonogram(name: name)
             VStack(alignment:.leading,spacing:4) {
-                Text(lead.displayName).font(.headline)
+                Text(name).font(.headline)
                 if !lead.company.isEmpty { Text(lead.company).font(.subheadline).foregroundStyle(.secondary) }
             }
             Spacer(minLength:4)
@@ -109,6 +111,7 @@ private struct LeadRow: View {
 private struct CallSlip: View {
     let task: RepTask
     let lead: RepLead
+    @EnvironmentObject private var store: RepStore
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     private var time: some View {
@@ -131,7 +134,7 @@ private struct CallSlip: View {
             Rectangle().fill(.primary.opacity(0.36)).frame(height:0.75).padding(.horizontal,16)
             HStack {
                 VStack(alignment:.leading,spacing:2) {
-                    Text(lead.displayName).font(.title2.weight(.semibold))
+                    Text(store.displayName(for: lead)).font(.title2.weight(.semibold))
                     Text(lead.company).font(.subheadline)
                 }
                 Spacer()
@@ -262,7 +265,20 @@ private struct DirectoryScreen: View {
         List {
             Section {
                 ForEach(visible) { lead in
-                    NavigationLink(value:AppRoute.lead(lead.id)) { LeadRow(lead:lead) }
+                    HStack(spacing: 4) {
+                        Button {
+                            MobileTelemetry.action("Open lead")
+                            nav.push(.lead(lead.id))
+                        } label: {
+                            LeadRow(lead: lead).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("leads.open")
+                        .withCustomInstrumentationConfig(.useControlName("Open lead"))
+
+                        LeadCallButton(lead: lead, contacts: store.phoneContacts(for: lead),
+                                       identifier: "leads.call", error: $error)
+                    }
                 }
                 if fetching && filtered { ProgressView() }
                 else if visible.isEmpty { Text("No matching leads").foregroundStyle(.secondary) }
@@ -421,7 +437,7 @@ private struct TasksScreen: View {
                             VStack(alignment:.leading,spacing:5) {
                                 Text(task.title).font(.body.weight(.semibold))
                                 if let id = task.leadId {
-                                    Button(store.lead(id)?.displayName ?? task.lead?.name ?? "Open lead") {
+                                    Button(store.lead(id).map { store.displayName(for: $0) } ?? task.lead?.name ?? "Open lead") {
                                         MobileTelemetry.action("Open task lead")
                                         nav.push(.lead(id))
                                     }

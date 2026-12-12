@@ -1,5 +1,10 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 4) — Unreleased
+
+- View saved phone numbers in lead details. Tap the phone icon in Leads to call an eligible number. If the lead has several callable numbers, choose the one to use before confirming in iOS.
+- When the workspace profile has no usable photo URL, SalesDrone checks the matching signed-in Google profile and Firebase account for a photo.
+
 ## 1.0 (build 3) — Unreleased
 
 - The tab bar uses lighter outline icons inside the system Liquid Glass controls.

@@ -24,6 +24,18 @@ final class RepStore: ObservableObject {
     var activities: [RepActivity] { records.activities }
     func lead(_ id: String) -> RepLead? { liveDetails[id] ?? leads.first { $0.id == id } }
 
+    func displayName(for lead: RepLead) -> String {
+        if (isDemo || fieldConfig != nil) && fieldConfig?.hiddenFields?.contains("phone") != true {
+            return lead.displayName
+        }
+        return [lead.name, lead.company].first { !$0.isEmpty } ?? "Unnamed lead"
+    }
+
+    func phoneContacts(for lead: RepLead) -> [RepPhoneContact] {
+        guard isDemo || fieldConfig != nil else { return [] }
+        return lead.phoneContacts(fields: fieldConfig)
+    }
+
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
     func clear() {
@@ -50,6 +62,19 @@ final class RepStore: ObservableObject {
                   "disposition": ["None","Interested","Not interested","Callback requested","Do not contact"],
                   "countryCode": ["+91","+1","+44"]]
         do {
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["SALESDRONE_UI_TEST_SUITE"]?.hasPrefix("SalesDrone.UITests.") == true,
+               let json = ProcessInfo.processInfo.environment["SALESDRONE_UI_TEST_LEADS"] {
+                struct Fixture: Decodable { let fields: RepFields; let leads: [RepLead] }
+                let fixture = try JSONDecoder().decode(Fixture.self, from: Data(json.utf8))
+                fieldConfig = fixture.fields
+                if defaults.data(forKey: demoKey) == nil {
+                    var snapshot = RepSnapshot.sample()
+                    snapshot.leads.insert(contentsOf: fixture.leads, at: 0)
+                    try commit(snapshot)
+                }
+            }
+            #endif
             if let stored = defaults.data(forKey: demoKey) {
                 records = try JSONDecoder().decode(RepSnapshot.self, from: stored)
             } else {
@@ -162,6 +187,24 @@ final class RepStore: ObservableObject {
     func segment(_ id: String) throws -> String {
         guard !id.isEmpty, id != ".", id != "..", !id.contains("/"), !id.contains("?"), !id.contains("#"), !id.contains("%") else { throw RepIssue.unavailable }
         return id
+    }
+
+    /// Recheck the accessible record before handing a saved number to Phone.
+    func leadForCall(_ id: String) async throws -> RepLead {
+        guard let api else {
+            guard isDemo, let lead = lead(id) else { throw RepIssue.unavailable }
+            return lead
+        }
+        let token = generation
+        do {
+            let current: RepLead = try await api.request("/leads/" + segment(id))
+            try active(token)
+            guard current.id == id else { throw RepIssue.unavailable }
+            return current
+        } catch {
+            if generation == token { invalidate(id, on: error) }
+            throw error
+        }
     }
 
     func loadDetail(_ id: String) async throws {
@@ -341,7 +384,9 @@ final class RepStore: ObservableObject {
             throw APIError(status: 409, code: "DUPLICATE_ARCHIVED", message: "An archived enquiry uses this contact. Review Archives to restore it.")
         }
         var next = records
-        let newLead = RepLead(id:UUID().uuidString,name:draft.name,company:draft.company,phone:draft.phone,email:draft.email,source:draft.source,assignedToUid:"demo")
+        let newLead = RepLead(id: UUID().uuidString, name: draft.name, company: draft.company, phone: draft.phone,
+                              countryCode: draft.countryCode, email: draft.email, source: draft.source,
+                              assignedToUid: "demo", customFields: draft.customFields)
         next.leads.insert(newLead, at:0)
         if !draft.notes.isEmpty {
             next.activities.insert(.init(id:UUID().uuidString, leadId:newLead.id, type:"note",notes:draft.notes,createdAt:.now,actorUid:"demo"),at:0)

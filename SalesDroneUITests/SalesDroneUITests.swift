@@ -115,6 +115,22 @@ final class SalesDroneUITests: XCTestCase {
         }
     }
 
+    func testLeadDirectorySeparatesCallingFromOpeningTheRecord() {
+        app.destinationTab("Leads").tap()
+        let row = app.cells.containing(.staticText, identifier: "Anika Rao").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let call = row.buttons["leads.call"]
+        XCTAssertTrue(call.isHittable)
+        XCTAssertGreaterThanOrEqual(call.frame.height, 44)
+        row.buttons["leads.open"].tap()
+
+        let phone = app.descendants(matching: .any)["lead.phone"].firstMatch
+        XCTAssertTrue(phone.waitForExistence(timeout: 5))
+        XCTAssertTrue((phone.label + (phone.value as? String ?? "")).contains("+12025550100"))
+        XCTAssertTrue(app.buttons["lead.call"].firstMatch.isHittable)
+        XCTAssertTrue(app.buttons["lead.logCall"].exists)
+    }
+
     func testAppearanceAndDemoSessionPersist() throws {
         app.buttons["Account settings"].tap()
         app.buttons["settings.appearance"].tap()
