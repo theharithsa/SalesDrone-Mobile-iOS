@@ -19,6 +19,7 @@ final class RepStore: ObservableObject {
     private(set) var isDemo = false
     private var generation = UUID()
     private var refreshID = UUID()
+    private var pullRefreshTask: Task<Void, Never>?
     private struct TaskChange: Hashable { let id: String; let version: Int; let comment: String; let dueAt: Date?; let timezone: String? }
     private var completionKeys: [TaskChange: UUID] = [:]
     private let defaults: UserDefaults
@@ -46,6 +47,8 @@ final class RepStore: ObservableObject {
     func clear() {
         generation = UUID()
         refreshID = UUID()
+        pullRefreshTask?.cancel()
+        pullRefreshTask = nil
         completionKeys.removeAll()
         isDemo = false
         api = nil
@@ -125,8 +128,25 @@ final class RepStore: ObservableObject {
         return rows
     }
 
+    func refreshFromPull() async {
+        // SwiftUI can end the refresh control's task while the same workspace is still visible.
+        // Keep the read with the workspace, and share it if another pull arrives before it finishes.
+        if let pullRefreshTask {
+            await pullRefreshTask.value
+            return
+        }
+        guard api != nil, !Task.isCancelled else { return }
+        let token = generation
+        let task = Task {
+            await refresh()
+            if token == generation { pullRefreshTask = nil }
+        }
+        pullRefreshTask = task
+        await task.value
+    }
+
     func refresh() async {
-        guard let api else { return }
+        guard let api, !Task.isCancelled else { return }
         let token = generation
         let requestID = UUID()
         refreshID = requestID
@@ -151,6 +171,8 @@ final class RepStore: ObservableObject {
                 liveDetails = [:]
                 records = .init()
                 nextLeadPage = nil
+            } else if Task.isCancelled {
+                return
             }
             loadError = error.localizedDescription
         }
