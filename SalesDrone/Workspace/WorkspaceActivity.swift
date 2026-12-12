@@ -2,106 +2,67 @@ import Dynatrace
 import Charts
 import SwiftUI
 
-private struct InsightSnapshot: Decodable {
-    struct Day: Decodable { let date: String; let calls: Int }
-    struct Stage: Decodable { let label: String; let value: Int }
-    struct Coverage: Decodable { let leadsTruncated: Bool; let callsTruncated: Bool }
-    let trend: [Day]
-    let stages: [Stage]
-    let intelligenceEnabled: Bool?
-    let coverage: Coverage?
-}
-
 struct WorkspaceInsights: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var rep: RepStore
+    @State private var insights: [CRMValue] = []
     @State private var brief: String?
     @State private var busy = false
     @State private var error: String?
 
     var body: some View {
-        Group {
-            if session.mode == .demo { view(demo) }
-            else {
-                WorkspaceLoad(load: {
-                    guard let api = session.api else { throw WorkspaceIssue.offline }
-                    let snapshot: InsightSnapshot = try await api.request("/dashboard")
-                    return snapshot
-                }, content: view)
-            }
-        }.navigationTitle("Insights")
-    }
-
-    private var demo: InsightSnapshot {
-        let cal = Calendar.current
-        let days = (0..<7).reversed().compactMap { cal.date(byAdding: .day, value: -$0, to: .now) }
-        let stages = Dictionary(grouping: rep.leads, by: \.stage).map {
-            InsightSnapshot.Stage(label: $0.key, value: $0.value.count)
-        }.sorted { $0.value != $1.value ? $0.value > $1.value : $0.label < $1.label }
-        return InsightSnapshot(trend: days.map { day in
-            .init(date: day.formatted(.iso8601.year().month().day().dateSeparator(.dash)), calls: rep.activities.filter { $0.type.lowercased() == "call" && cal.isDate($0.createdAt, inSameDayAs: day) }.count)
-        }, stages: stages, intelligenceEnabled: true, coverage: nil)
-    }
-
-    private func view(_ snapshot: InsightSnapshot) -> some View {
-        let days = Array(snapshot.trend.suffix(7))
-        let calls = days.reduce(0) { $0 + $1.calls }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Last 7 days").font(.subheadline).foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline) {
-                    Text(calls, format: .number).font(.largeTitle.weight(.semibold)).monospacedDigit()
-                    Text("calls logged").font(.title3)
-                }
-                Chart(days, id: \.date) { day in
-                    let label = workspaceDate(day.date + "T12:00:00Z")?.formatted(.dateTime.weekday(.abbreviated)) ?? day.date
-                    BarMark(x: .value("Day", label), y: .value("Calls", day.calls), width: .ratio(0.58))
-                        .foregroundStyle(day.date == days.last?.date ? Color.accentColor : Color.secondary.opacity(0.55))
-                }.frame(height: 160)
-                Divider().padding(.vertical, 12)
-                Text("Sales stage").font(.title2.bold())
-                if snapshot.stages.isEmpty { Text("No leads yet").foregroundStyle(.secondary) }
-                ForEach(snapshot.stages, id: \.label) { stage in
-                    HStack {
-                        Text(stage.label).frame(maxWidth: .infinity, alignment: .leading)
-                        ProgressView(value: Double(stage.value), total: Double(max(1, snapshot.stages.map(\.value).max() ?? 1)))
-                            .frame(maxWidth: 110)
-                        Text(stage.value, format: .number).monospacedDigit().frame(minWidth: 25, alignment: .trailing)
-                    }.padding(.vertical, 4).accessibilityElement(children: .combine)
-                }
-                if snapshot.coverage?.leadsTruncated == true || snapshot.coverage?.callsTruncated == true {
-                    Text("Figures cover the records scanned in this dashboard.").font(.footnote).foregroundStyle(.secondary)
-                }
-                if snapshot.intelligenceEnabled == true {
-                    Divider().padding(.vertical, 10)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                WorkspaceDashboard(overview: false)
+                if rep.isDemo || rep.dashboard?.intelligenceEnabled == true {
                     if let brief { Text(brief) }
-                    if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+                    ForEach(insights, id: \.self) { insight in
+                        Text(insight["title"].string).font(.headline)
+                        Text(insight["detail"].string)
+                        ForEach(insight["leadIds"].entries, id: \.self) { lead in
+                            NavigationLink("Open lead", value: AppRoute.lead(lead.string))
+                        }
+                        ForEach(insight["taskIds"].entries, id: \.self) { task in
+                            NavigationLink("Open reminder", value: AppRoute.task(task.string))
+                        }
+                    }
+                    if let error { Text(error).foregroundStyle(.secondary) }
                     Button {
                         MobileTelemetry.action("Generate activity brief")
-                        Task { await generate(snapshot, calls: calls) }
-                    } label: { Label(busy ? "Preparing brief…" : "Get outreach brief", systemImage: "text.alignleft") }.disabled(busy).withCustomInstrumentationConfig(.useControlName("Generate activity brief"))
+                        Task { await generate() }
+                    } label: {
+                        Label(busy ? "Preparing brief…" : "Get outreach brief", systemImage: "text.alignleft")
+                    }.withCustomInstrumentationConfig(.useControlName("Select workspace activity"), .doNotReportStateVariable)
+                        .disabled(busy).withCustomInstrumentationConfig(.useControlName("Generate activity brief"))
                 }
-            }.padding(.horizontal, 24).padding(.vertical, 12)
-        }
+            }.padding()
+        }.navigationTitle("Insights")
+            .refreshable {
+                MobileTelemetry.action("Refresh metrics"); await rep.refreshFromPull()
+            }
     }
 
-    private func generate(_ snapshot: InsightSnapshot, calls: Int) async {
+    private func generate() async {
         guard !busy else { return }
         busy = true; error = nil
         defer { busy = false }
         if session.mode == .demo {
+            let calls = DashboardSnapshot.demo(rep, grouping: "auto").facts.calls14
             let pending = rep.tasks.filter { $0.state.lowercased() == "pending" }.count
-            brief = "You logged \(calls) calls this week. You have \(pending) pending tasks and \(rep.leads.count) active leads."
+            brief =
+                "You logged \(calls) calls in the last 14 days. You have \(pending) pending tasks and \(rep.leads.count) active leads."
             return
         }
         struct Brief: Decodable {
-            struct Result: Decodable { let headline: String; let summary: String }
+            struct Result: Decodable { let headline: String; let summary: String; let insights: [CRMValue]? }
             let status: String; let brief: Result?
         }
         do {
             guard let api = session.api else { throw WorkspaceIssue.offline }
             let response: Brief = try await api.request("/dashboard/insights", method: "POST", body: [String: String]())
-            if let result = response.brief { brief = result.headline + "\n" + result.summary }
+            if let result = response.brief {
+                insights = result.insights ?? []; brief = result.headline + "\n" + result.summary
+            }
             else { brief = response.status == "Processing" ? "The brief is being prepared. Check again shortly." : "An outreach brief is currently unavailable." }
         } catch { self.error = error.localizedDescription }
     }
@@ -120,6 +81,17 @@ struct WorkspaceTeam: View {
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var rep: RepStore
     @State private var range = 30
+    @State private var start = Date.now.addingTimeInterval(-86400 * 7)
+    @State private var end = Date.now
+    @State private var anchor = Date.now
+    private var params: [URLQueryItem] {
+        if range > 1 { return [.init(name: "days", value: String(range))] }
+        let finish = range == 1 ? anchor : end
+        let begin = range == 1 ? finish.addingTimeInterval(-86400) : start
+        let utc = ISO8601DateFormatter()
+        utc.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return [.init(name: "from", value: utc.string(from: begin)), .init(name: "to", value: utc.string(from: finish))]
+    }
 
     var body: some View {
         Group {
@@ -129,9 +101,11 @@ struct WorkspaceTeam: View {
                 let member = TeamSnapshot.Member(id: "demo", name: session.displayName, role: "Demo", assigned: rep.leads.count, calls: activities.filter { $0.type.lowercased() == "call" }.count, comments: activities.filter { $0.type.lowercased() == "note" }.count, completed: rep.tasks.filter { $0.state.lowercased() == "completed" }.count)
                 content(.init(members: [member], unassigned: 0, unlistedAssigned: 0))
             } else {
-                WorkspaceLoad(revision: range, load: {
+                WorkspaceLoad(
+                    revision: params.hashValue,
+                    load: {
                     guard let api = session.api else { throw WorkspaceIssue.offline }
-                    let result: TeamSnapshot = try await api.request("/team", query: [.init(name: "days", value: String(range))])
+                        let result: TeamSnapshot = try await api.request("/team", query: params)
                     return result
                 }, content: content)
             }
@@ -140,6 +114,8 @@ struct WorkspaceTeam: View {
         .toolbar {
             Menu {
                 Picker("Date range", selection: $range.trackingSelection("Date range")) {
+                    Text("Last 24 hours").tag(1)
+                    Text("Custom dates").tag(0)
                     ForEach([7, 30, 90], id: \.self) { Text("Last \($0) days").tag($0) }
                 }.withCustomInstrumentationConfig(.useControlName("Date range"), .doNotReportStateVariable)
             } label: { Label("Date range", systemImage: "calendar") }.withCustomInstrumentationConfig(.useControlName("Date range"))
@@ -148,6 +124,15 @@ struct WorkspaceTeam: View {
 
     private func content(_ team: TeamSnapshot) -> some View {
         List {
+            if range == 0 {
+                Section("Date range") {
+                    DatePicker("From", selection: $start.trackingSelection("From"), in: end.addingTimeInterval(-90 * 86400)...end)
+                        .withCustomInstrumentationConfig(.useControlName("From"), .doNotReportStateVariable)
+                    DatePicker(
+                        "Through", selection: $end.trackingSelection("Through"), in: start...start.addingTimeInterval(90 * 86400)
+                    ).withCustomInstrumentationConfig(.useControlName("Through"), .doNotReportStateVariable)
+                }
+            }
             Section("Current assignments") {
                 let total = team.members.reduce(team.unlistedAssigned) { $0 + $1.assigned }
                 HStack(alignment: .firstTextBaseline) {
@@ -158,15 +143,28 @@ struct WorkspaceTeam: View {
             }
             Section("Members") {
                 ForEach(team.members) { member in
-                    LabeledContent {
-                        Text(member.assigned, format: .number).monospacedDigit()
+                    NavigationLink {
+                        List {
+                            WorkspaceDirectoryLink(route: .filteredLeads(field: "assignedToUid", value: member.id, title: "Assigned leads")) { Text("Assigned leads") }
+                            CRMCollection(
+                                path: "/team/members/" + member.id + "/activities", query: params, empty: "No activity in this period"
+                            ) { activity in
+                                WorkspaceDirectoryLink(route: .lead(activity["lead"]["id"].string)) {
+                                    VStack(alignment: .leading) {
+                                        Text(activity["lead"]["name"].string);
+                                        Text(activity["notes"].string.nonempty ?? activity["outcome"].string).font(.subheadline)
+                                    }
+                                }
+                            }
+                        }.navigationTitle(member.name)
                     } label: {
-                        Text(member.name).font(.headline)
-                        Text(member.role)
-                    }
+                        LabeledContent(member.name, value: String(member.assigned))
+                    }.withCustomInstrumentationConfig(.useControlName("Open workspace activity"), .doNotReportStateVariable)
                 }
             }
-            Section("Outreach · Last \(range) days") {
+            Section(
+                range == 0 ? "Outreach · selected dates" : range == 1 ? "Outreach · last 24 hours" : "Outreach · Last \(range) days"
+            ) {
                 LabeledContent("Calls", value: String(team.members.reduce(0) { $0 + $1.calls }))
                 LabeledContent("Comments", value: String(team.members.reduce(0) { $0 + $1.comments }))
                 if session.mode != .demo {
@@ -180,9 +178,11 @@ struct WorkspaceTeam: View {
 private struct WorkspaceNotice: Decodable, Identifiable {
     let id, title: String
     let body, leadId, readAt, createdAt: String?
+    var taskId: String? = nil
 }
 
 struct InboxView: View {
+    @EnvironmentObject private var nav: AppNavigation
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var rep: RepStore
     @Environment(\.dismiss) private var dismiss
@@ -212,11 +212,14 @@ struct InboxView: View {
 
     private var demo: [WorkspaceNotice] {
         rep.tasks.filter { $0.state.lowercased() == "pending" }.prefix(4).map { task in
-            .init(id: task.id, title: task.title, body: task.leadId.flatMap { id in rep.leads.first { $0.id == id }?.name }, leadId: task.leadId, readAt: readDemo.split(separator: "|").contains(Substring(task.id)) ? "read" : nil, createdAt: nil)
+            .init(
+                id: task.id, title: task.title, body: task.leadId.flatMap { id in rep.leads.first { $0.id == id }?.name },
+                leadId: task.leadId, readAt: readDemo.split(separator: "|").contains(Substring(task.id)) ? "read" : nil, createdAt: nil,
+                taskId: task.id)
         }
     }
 
-    private func row(_ notice: WorkspaceNotice) -> some View {
+    @ViewBuilder private func row(_ notice: WorkspaceNotice) -> some View {
         Button {
             MobileTelemetry.action("Open notification")
             Task { await mark(notice) }
@@ -232,8 +235,20 @@ struct InboxView: View {
                     Text(date, format: .dateTime.month().day()).font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(.vertical, 6)
-        }.buttonStyle(.plain).disabled(saving)
+        }.withCustomInstrumentationConfig(.useControlName("Select workspace activity"), .doNotReportStateVariable).buttonStyle(.plain)
+            .disabled(saving)
         .accessibilityHint(notice.readAt == nil ? "Mark as read" : "Mark as unread").withCustomInstrumentationConfig(.useControlName("Open notification"))
+        if let id = notice.taskId {
+            Button("Open task") {
+                MobileTelemetry.action("Open task")
+                dismiss(); nav.select(.tasks); nav.push(.task(id))
+            }.withCustomInstrumentationConfig(.useControlName("Open task"), .doNotReportStateVariable)
+        } else if let id = notice.leadId {
+            Button("Open lead") {
+                MobileTelemetry.action("Open lead")
+                dismiss(); nav.select(.leads); nav.push(.lead(id))
+            }.withCustomInstrumentationConfig(.useControlName("Open lead"), .doNotReportStateVariable)
+        }
     }
 
     private func mark(_ notice: WorkspaceNotice) async {

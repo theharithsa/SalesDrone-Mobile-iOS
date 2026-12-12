@@ -5,35 +5,54 @@ struct WorkspaceAdministration: View {
     var body: some View {
         List {
             Section("Administration") {
-                NavigationLink { WorkspaceMembers().trackDestination("Open workspace members") } label: { Label("People and access", systemImage: "person.2") }
-                NavigationLink { WorkspacePolicyView().trackDestination("Open workspace policy") } label: { Label("Reports and lead access", systemImage: "doc.text") }
-                NavigationLink { AccessTokens().trackDestination("Open developer settings") } label: { Label("Developer settings", systemImage: "curlybraces") }
-                NavigationLink { DataManagement().trackDestination("Open data management") } label: { Label("Lead data management", systemImage: "externaldrive") }
+                NavigationLink {
+                    WorkspacePeople().trackDestination("Open workspace members")
+                } label: {
+                    Label("People and access", systemImage: "person.2")
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
+                NavigationLink {
+                    WorkspacePolicyView().trackDestination("Open workspace policy")
+                } label: {
+                    Label("Reports and lead access", systemImage: "doc.text")
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
+                NavigationLink {
+                    TokenManagement().trackDestination("Open developer settings")
+                } label: {
+                    Label("Developer settings", systemImage: "curlybraces")
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
+                NavigationLink {
+                    ResetManagement().trackDestination("Open data management")
+                } label: {
+                    Label("Lead data management", systemImage: "externaldrive")
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
             }
             Section("Leads") {
-                NavigationLink { FieldDirectory().trackDestination("Open field directory") } label: { Label("Fields and access", systemImage: "list.bullet.rectangle") }
+                NavigationLink {
+                    WorkspaceSettingsEditor(kind: .fields).trackDestination("Open field directory")
+                } label: {
+                    Label("Fields and access", systemImage: "list.bullet.rectangle")
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
+            }
+            Section("Email") {
+                NavigationLink("Workspace email policy") { WorkspaceSettingsEditor(kind: .policy) }.withCustomInstrumentationConfig(
+                    .useControlName("Workspace email policy"), .doNotReportStateVariable)
+                NavigationLink("Email Beta access") { WorkspaceSettingsEditor(kind: .beta) }.withCustomInstrumentationConfig(
+                    .useControlName("Email Beta access"), .doNotReportStateVariable)
+                NavigationLink("Templates and delivery") { EmailDeliverySettings() }.withCustomInstrumentationConfig(
+                    .useControlName("Templates and delivery"), .doNotReportStateVariable)
             }
             Section("Intelligence") {
-                NavigationLink { ScoringDirectory().trackDestination("Open scoring settings") } label: { Label("Insights and scoring", systemImage: "chart.bar") }
+                NavigationLink("AI insights") { WorkspaceSettingsEditor(kind: .insights) }.withCustomInstrumentationConfig(
+                    .useControlName("AI insights"), .doNotReportStateVariable)
+                NavigationLink("Research and indexing") { WorkspaceSettingsEditor(kind: .research) }.withCustomInstrumentationConfig(
+                    .useControlName("Research and indexing"), .doNotReportStateVariable)
+                NavigationLink {
+                    WorkspaceSettingsEditor(kind: .scoring).trackDestination("Open scoring settings")
+                } label: {
+                    Label("Insights and scoring", systemImage: "chart.bar")
+                }.withCustomInstrumentationConfig(.useControlName("Open workspace"), .doNotReportStateVariable)
             }
         }.navigationTitle("Workspace settings")
-    }
-}
-
-private struct WorkspaceMembers: View {
-    struct Member: Decodable, Identifiable { let id, name, role, scope: String; let active: Bool }
-    @EnvironmentObject private var session: AppSession
-    var body: some View {
-        List {
-            if session.mode == .demo { row(.init(id: "demo", name: session.displayName, role: "Admin", scope: "all", active: true)) }
-            else { WorkspacePages(path: "/members", empty: "No members.", row: row) }
-        }.navigationTitle("People and access")
-    }
-    private func row(_ item: Member) -> some View {
-        TrackedDisclosure("Toggle member details") {
-            LabeledContent("Lead scope", value: item.scope == "all" ? "All leads" : "Assigned leads")
-            LabeledContent("Status", value: item.active ? "Active" : "Inactive")
-        } label: { LabeledContent(item.name, value: item.role) }
     }
 }
 
@@ -124,106 +143,5 @@ private struct PolicyEditor: View {
             await rep.refresh()
             refresh()
         } catch { self.error = error.localizedDescription }
-    }
-}
-
-private struct AccessTokens: View {
-    struct Token: Decodable, Identifiable { let id, name: String; let scopes: [String]; let active: Bool }
-    @EnvironmentObject private var session: AppSession
-    var body: some View {
-        List {
-            Section("Personal access tokens") {
-                if session.mode == .demo { Text("No tokens in the demo workspace.").foregroundStyle(.secondary) }
-                else {
-                    WorkspacePages(path: "/personal-access-tokens", empty: "No personal access tokens.") { (token: Token) in
-                        TrackedDisclosure("Toggle token details") {
-                            LabeledContent("Status", value: token.active ? "Active" : "Inactive")
-                            ForEach(token.scopes, id: \.self) { Text($0).font(.footnote) }
-                        } label: { Text(token.name) }
-                    }
-                }
-            }
-        }.navigationTitle("Developer settings")
-    }
-}
-
-private struct DataManagement: View {
-    struct Status: Decodable {
-        struct Job: Decodable { let status, phase: String; let deletedRecords: Int }
-        let active: Bool
-        let job: Job?
-    }
-    @EnvironmentObject private var session: AppSession
-    var body: some View {
-        List {
-            if session.mode == .live {
-                Section("Lead data reset") {
-                    WorkspaceLoad(load: {
-                        guard let api = session.api else { throw WorkspaceIssue.offline }
-                        let status: Status = try await api.request("/lead-data-reset")
-                        return status
-                    }) { value in
-                        LabeledContent("Status", value: value.job?.status ?? "No reset scheduled")
-                        if let job = value.job {
-                            LabeledContent("Phase", value: job.phase)
-                            LabeledContent("Deleted records", value: String(job.deletedRecords))
-                        }
-                    }
-                }
-            }
-            Section {
-                NavigationLink(value: AppRoute.archives) { Label("Archived leads", systemImage: "archivebox") }
-                if session.can("imports:read") { NavigationLink(value: AppRoute.imports) { Label("Imports", systemImage: "tray.and.arrow.down") } }
-            }
-        }.navigationTitle("Lead data management")
-    }
-}
-
-private struct FieldDirectory: View {
-    struct Fields: Decodable { let values: [String: [String]]; let labels: [String: String]?; let hiddenFields: [String]? }
-    @EnvironmentObject private var session: AppSession
-    @EnvironmentObject private var rep: RepStore
-    var body: some View {
-        Group {
-            if session.mode == .demo {
-                fields(.init(values: ["stage": Array(Set(rep.leads.map(\.stage))).sorted(), "source": Array(Set(rep.leads.map(\.source))).sorted()], labels: ["stage": "Sales stage", "source": "Enquiry source"], hiddenFields: []))
-            } else {
-                WorkspaceLoad(load: {
-                    guard let api = session.api else { throw WorkspaceIssue.offline }
-                    let config: Fields = try await api.request("/field-options")
-                    return config
-                }, content: fields)
-            }
-        }.navigationTitle("Fields and access")
-    }
-    private func fields(_ config: Fields) -> some View {
-        List {
-            ForEach(config.values.keys.sorted(), id: \.self) { key in
-                TrackedDisclosure("Toggle workspace field options", title: Text(config.labels?[key] ?? key.capitalized)) {
-                    LabeledContent("Visibility", value: config.hiddenFields?.contains(key) == true ? "Hidden" : "Visible")
-                    ForEach(config.values[key] ?? [], id: \.self) { Text($0) }
-                }
-            }
-        }
-    }
-}
-
-private struct ScoringDirectory: View {
-    struct Config: Decodable { let enabled: Bool; let version: Int }
-    @EnvironmentObject private var session: AppSession
-    var body: some View {
-        List {
-            if session.mode == .live {
-                WorkspaceLoad(load: {
-                    guard let api = session.api else { throw WorkspaceIssue.offline }
-                    let config: Config = try await api.request("/scoring-settings")
-                    return config
-                }) { config in
-                    LabeledContent("Scoring", value: config.enabled ? "Enabled" : "Disabled")
-                    LabeledContent("Configuration version", value: String(config.version))
-                }
-            }
-            NavigationLink(value: AppRoute.insights) { Label("Workspace insights", systemImage: "chart.bar") }
-        }.navigationTitle("Insights and scoring")
     }
 }

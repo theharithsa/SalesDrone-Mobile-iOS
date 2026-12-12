@@ -57,6 +57,10 @@ fetch bizevents, from: -15m
 
 Record the query window, build, safe operation, matching trace and span IDs, and the observed interaction or action. Keep local simulator evidence, beacon acceptance, searchable Grail events and verified trace links as distinct receipts. [dt-obs evidence guidance](../.agents/skills/dt-obs/references/verification.md)
 
+## Build 9 workspace signals
+
+The native client classifies company lookup, batch updates, email, reminder corrections, imports, team and admin requests by route template. The client response carries the attempt's trace ID. Dynamic identifiers, field values, email content, push tokens and personal access tokens stay out of the event. The simulator interaction audit inspects the instrumented Swift and the app's explicit route binding. Tenant delivery for these new flows is a separate signed-device check. [Operation definitions](../SalesDrone/Integration/MobileAPITelemetry.swift) · [Interaction audit](../scripts/check-ios-interactions.py)
+
 ## Verified in the tenant
 
 On 12 December 2026, five identity-change events from build 7 on the physical iPhone Air matched the email returned by the authenticated workspace profile. One followed Google sign-in and four followed restored opens. The finalized tagged user-session record matched as well. The check compared salted digests and returned aggregate counts. The interval from sign-out until the next sign-in tag contained eleven events and zero identity-change records. On build 8, the normal signed app cold-started at 09:14:38 UTC. The first tag matched the same member email 1.01 seconds later. Both identity updates in that launch window matched, with zero Google sign-in taps.

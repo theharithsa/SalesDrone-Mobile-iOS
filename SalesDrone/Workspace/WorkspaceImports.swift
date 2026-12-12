@@ -35,6 +35,15 @@ struct WorkspaceImports: View {
     @State private var header = 0
     @State private var currentSheet = "CSV"
     @State private var duplicateMode = "skip"
+    @State private var dateOrder = "DMY"
+    @State private var statusField = "none"
+    @State private var statusMap: [String: String] = [:]
+    @State private var sourceImportID = ""
+    @State private var fieldNotes: [Int: String] = [:]
+    private var availableColumns: [String] { CSVInput.fields + (rep.fieldConfig?.customFields?.filter { !$0.deleted }.map(\.id) ?? []) }
+    private func columnLabel(_ key: String) -> String {
+        rep.fieldConfig?.customFields?.first { $0.id == key }?.label ?? rep.fieldConfig?.labels?[key] ?? CSVInput.label(key)
+    }
     @State private var workbookBytes: Data?
     @State private var sheets: [ImportedSheet] = []
     @State private var date1904 = false
@@ -73,11 +82,61 @@ struct WorkspaceImports: View {
                     Section("Worksheet") {
                         if sheets.count > 1 {
                             Picker("Sheet", selection: Binding(get: { currentSheet }, set: { name in Task { await switchSheet(name) } }).trackingSelection("Sheet")) {
-                                ForEach(sheets) { sheet in Text(sheet.name).tag(sheet.name) }
+                                ForEach(sheets) { sheet in
+                                    Text(sheet.name).tag(sheet.name)
+                                }
                             }.withCustomInstrumentationConfig(.useControlName("Sheet"), .doNotReportStateVariable)
                         } else { LabeledContent("Sheet", value: currentSheet) }
                         Stepper("Header row · \(header + 1)", value: $header.trackingSelection("Choose header row"), in: 0...max(0, table.count - 1)).withCustomInstrumentationConfig(.useControlName("Choose header row"), .doNotReportStateVariable)
                     }
+                    Section("Interpret spreadsheet") {
+                        Picker("Date order", selection: $dateOrder.trackingSelection("Date order")) {
+                            Text("Day / month / year").tag("DMY"); Text("Month / day / year").tag("MDY")
+                        }.withCustomInstrumentationConfig(.useControlName("Date order"), .doNotReportStateVariable)
+                        Picker("Map imported status to", selection: $statusField.trackingSelection("Map imported status to")) {
+                            Text("Ignore legacy status").tag("none")
+                            ForEach(
+                                ["legacyStatus", "stage", "source", "location", "zone"]
+                                    + (rep.fieldConfig?.customFields?.filter { !$0.deleted && $0.type == "select" }.map(\.id) ?? []),
+                                id: \.self
+                            ) { Text(columnLabel($0)).tag($0) }
+                        }.withCustomInstrumentationConfig(.useControlName("Map imported status to"), .doNotReportStateVariable)
+                        if statusField != "none" {
+                            ForEach(Array(Set(rows.compactMap { $0["legacyStatus"]?.nonempty })).sorted(), id: \.self) { value in
+                                TextField(
+                                    value, text: Binding(get: { statusMap[value] ?? "" }, set: { statusMap[value] = $0.nonempty })
+                                ).trackInputFocus("Focus import input")
+                            }
+                        }
+                        if session.isAdmin {
+                            NavigationLink("Create or edit a destination field") { WorkspaceSettingsEditor(kind: .fields) }
+                                .withCustomInstrumentationConfig(
+                                    .useControlName("Create or edit a destination field"), .doNotReportStateVariable)
+                        }
+                        if session.mode == .live {
+                            NavigationLink("Link a previous import") {
+                                List {
+                                    CRMCollection(path: "/imports") { previous in
+                                        Button(previous["filename"].string) {
+                                            MobileTelemetry.action("Select import")
+                                            sourceImportID = previous["id"].string; duplicateMode = "update"
+                                        }.withCustomInstrumentationConfig(.useControlName("Select import"), .doNotReportStateVariable)
+                                    }
+                                }.navigationTitle("Previous datasets")
+                            }.withCustomInstrumentationConfig(.useControlName("Link a previous import"), .doNotReportStateVariable)
+                            if !sourceImportID.isEmpty {
+                                Button("Unlink previous import") {
+                                    MobileTelemetry.action("Unlink previous import")
+                                    sourceImportID = ""
+                                }.withCustomInstrumentationConfig(.useControlName("Unlink previous import"), .doNotReportStateVariable)
+                            }
+                        }
+                    }.onValueChange(of: dateOrder) { _ in applyMapping() }
+                        .onValueChange(of: statusField) { _ in
+                            statusMap = [:]; applyMapping()
+                        }
+                        .onValueChange(of: statusMap) { _ in applyMapping() }
+                        .onValueChange(of: sourceImportID) { _ in applyMapping() }
                     Section("Column mapping") {
                         if table.indices.contains(header) {
                             ForEach(table[header].indices, id: \.self) { index in
@@ -86,7 +145,7 @@ struct WorkspaceImports: View {
                                     set: { mapping[index] = $0; applyMapping() }
                                 ).trackingSelection("Map import column")) {
                                     Text("Skip").tag("")
-                                    ForEach(CSVInput.fields, id: \.self) { Text(CSVInput.label($0)).tag($0) }
+                                    ForEach(availableColumns, id: \.self) { Text(columnLabel($0)).tag($0) }
                                 }.withCustomInstrumentationConfig(.useControlName("Map import column"), .doNotReportStateVariable)
                             }
                         }
@@ -128,13 +187,21 @@ struct WorkspaceImports: View {
             }
             if let job {
                 Section("Import review") {
+                    if job.formatVersion == 3, job.status != "DetailsDeleted", session.mode == .live {
+                        NavigationLink("Row results and retained details") {
+                            ImportResultTools(job: job) { Task { await reload(job.id) } }
+                        }.withCustomInstrumentationConfig(
+                            .useControlName("Row results and retained details"), .doNotReportStateVariable)
+                    }
                     LabeledContent("File", value: job.filename)
                     LabeledContent("Status", value: job.status)
                     LabeledContent("Imported", value: "\(job.imported) of \(job.total)")
                     if job.invalid > 0 { LabeledContent("Invalid rows", value: String(job.invalid)) }
                     if let pending = job.pending { LabeledContent("Awaiting review", value: String(pending)) }
                     if job.formatVersion == 3 {
-                        NavigationLink("Review rows") { ImportRows(job: job, changed: { self.job = $0 }).trackDestination("Open import review") }
+                        NavigationLink("Review rows") {
+                            ImportRows(job: job, changed: { self.job = $0 }).trackDestination("Open import review")
+                        }.withCustomInstrumentationConfig(.useControlName("Review rows"), .doNotReportStateVariable)
                         if session.can("imports:write") {
                             if job.status == "Preparing" { Button("Prepare next group") {
                                 MobileTelemetry.action("Prepare next group")
@@ -230,12 +297,16 @@ struct WorkspaceImports: View {
                 if url.pathExtension.lowercased() == "xlsx" {
                     let file = try ExcelWorkbook(data: bytes)
                     let values = try file.read(file.sheets[0])
-                    return (Optional(bytes), file.sheets, file.date1904, file.sheets[0].name, values)
+                    return (
+                        Optional(bytes), file.sheets, file.date1904, file.sheets[0].name, values,
+                        try file.fieldKeys(for: file.sheets[0])
+                    )
                 }
                 guard let csv = String(data: bytes, encoding: .utf8) else { throw WorkspaceIssue.message("Use UTF-8 encoding for CSV.") }
-                return (nil, [], false, "CSV", try CSVInput.table(csv))
+                return (nil, [], false, "CSV", try CSVInput.table(csv), [Int: String]())
             }.value
             (workbookBytes, sheets, date1904) = (imported.0, imported.1, imported.2)
+            fieldNotes = imported.5
             selectTable(imported.4, filename: url.lastPathComponent, sheet: imported.3)
         } catch { self.error = error.localizedDescription }
     }
@@ -245,7 +316,10 @@ struct WorkspaceImports: View {
         busy = true
         defer { busy = false }
         do {
-            let values = try await Task.detached(priority: .userInitiated) { try ExcelWorkbook(data: bytes).read(sheet) }.value
+            let (values, notes) = try await Task.detached(priority: .userInitiated) {
+                let book = try ExcelWorkbook(data: bytes); return (try book.read(sheet), try book.fieldKeys(for: sheet))
+            }.value
+            fieldNotes = notes
             selectTable(values, filename: filename, sheet: name)
         } catch { self.error = error.localizedDescription }
     }
@@ -258,6 +332,16 @@ struct WorkspaceImports: View {
 
     private func remap() {
         mapping = table.indices.contains(header) ? CSVInput.defaultMapping(table[header]) : [:]
+        if table.indices.contains(header) {
+            for (i, title) in table[header].enumerated() {
+                if header == 0, let key = fieldNotes[i], availableColumns.contains(key) {
+                    mapping[i] = key
+                } else if mapping[i] == nil {
+                    mapping[i] = availableColumns.first { columnLabel($0).caseInsensitiveCompare(title) == .orderedSame }
+                }
+            }
+        }
+        if mapping.values.contains("leadId") { duplicateMode = "update" }
         applyMapping()
     }
 
@@ -280,9 +364,17 @@ struct WorkspaceImports: View {
                 }
                 demoPreview = true
             } else {
-                struct Request: Encodable { let filename: String; let rows: [MappedImportRow]; let sheet: String; var reviewed = true; let duplicateMode: String; var statusField = "none" }
+                struct Request: Encodable {
+                    let filename: String; let rows: [MappedImportRow]; let sheet: String; var reviewed = true;
+                    let duplicateMode, statusField, dateOrder: String; let statusMap: [String: String]; let sourceImportId: String?
+                }
                 guard let api = session.api else { throw WorkspaceIssue.offline }
-                job = try await api.request("/imports/preview", method: "POST", body: Request(filename: filename, rows: rows.map(MappedImportRow.init(fields:)), sheet: currentSheet, duplicateMode: duplicateMode), idempotencyKey: fileKey)
+                job = try await api.request(
+                    "/imports/preview", method: "POST",
+                    body: Request(
+                        filename: filename, rows: rows.map(MappedImportRow.init(fields:)), sheet: currentSheet,
+                        duplicateMode: duplicateMode, statusField: statusField, dateOrder: dateOrder, statusMap: statusMap,
+                        sourceImportId: sourceImportID.nonempty), idempotencyKey: fileKey)
             }
         } catch { self.error = error.localizedDescription }
     }
@@ -327,10 +419,18 @@ struct WorkspaceImports: View {
 
 enum CSVInput {
     static func label(_ key: String) -> String {
-        ["name": "Customer name", "company": "Company", "phone": "Phone number", "email": "Email", "source": "Enquiry source", "enquiryDate": "Enquiry date", "initialDiscussion": "Initial discussion"][key] ?? key
+        [
+            "leadId": "SalesDrone lead ID", "leadVersion": "SalesDrone version", "name": "Customer name", "company": "Company",
+            "phone": "Phone number", "email": "Email", "source": "Enquiry source", "enquiryDate": "Enquiry date",
+            "initialDiscussion": "Initial discussion",
+        ][key] ?? LeadCriteria.label(key)
     }
-    static let fields = ["name", "company", "phone", "email", "source", "enquiryDate", "initialDiscussion"]
+    static let fields = [
+        "name", "company", "phone", "email", "source", "enquiryDate", "initialDiscussion", "serial", "jobTitle", "website", "location",
+        "zone", "legacyStatus", "stage", "comments", "followUp1", "followUp2", "followUp3", "followUp4", "leadId", "leadVersion",
+    ]
     private static let names = [
+        "salesdrone lead id": "leadId", "salesdrone version": "leadVersion", "sales stage": "stage", "enquiry status": "legacyStatus",
         "name": "name", "client": "name", "customer name": "name", "company": "company", "company name": "company",
         "phone": "phone", "mobile": "phone", "phone number": "phone", "email": "email", "email address": "email",
         "source": "source", "enquiry source": "source", "enquiry date": "enquiryDate", "enquirydate": "enquiryDate", "initial discussion": "initialDiscussion"
@@ -376,7 +476,7 @@ enum CSVInput {
     static func map(_ table: [[String]], header: Int, mapping: [Int: String], date1904: Bool) throws -> [[String: String]] {
         guard table.indices.contains(header) else { throw WorkspaceIssue.message("Choose a worksheet with data.") }
         let mapped = mapping.filter { !$0.value.isEmpty }
-        guard mapped.values.contains("phone") || mapped.values.contains("email") else {
+        guard mapped.values.contains("phone") || mapped.values.contains("email") || mapped.values.contains("leadId") else {
             throw WorkspaceIssue.message("Map a phone number or email column to continue.")
         }
         guard Set(mapped.values).count == mapped.count else { throw WorkspaceIssue.message("Map each destination field only once.") }

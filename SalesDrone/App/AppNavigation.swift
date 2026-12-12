@@ -33,13 +33,17 @@ enum AppTab: CaseIterable, Hashable {
 }
 
 enum AppRoute: Hashable {
-    case lead(String), book, files(String), journey(String), unavailable
+    case task(String), lead(String), book, files(String), journey(String), unavailable
+    case companies, filteredLeads(field: String, value: String, title: String)
     case settings, appearance, followUpPreferences, about
     case insights, assistant, hygiene, team, imports, report, archives, admin
 
     // Value-based NavigationLinks are skipped by the SwiftUI instrumentor. Keep IDs out of names.
     var selectionAction: StaticString {
         switch self {
+        case .task: "Open task details"
+        case .companies: "Open companies"
+        case .filteredLeads: "Open filtered leads"
         case .lead: "Open lead"
         case .book: "Open lead book"
         case .files: "Open lead files"

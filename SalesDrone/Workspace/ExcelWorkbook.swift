@@ -123,7 +123,43 @@ struct ExcelWorkbook {
         return table
     }
 
-    static func write(_ records: [[String]], name: String = "Leads") throws -> Data {
+    func fieldKeys(for sheet: ImportedSheet) throws -> [Int: String] {
+        let folder = (sheet.path as NSString).deletingLastPathComponent
+        let name = (sheet.path as NSString).lastPathComponent
+        let rel = folder + "/_rels/" + name + ".rels"
+        guard archive[rel] != nil else { return [:] }
+        var notes: String?
+        try XMLStream.read(Self.xml(archive, rel, limit: 1_000_000)) { node, attr in
+            guard node == "Relationship", attr["TargetMode"] != "External", attr["Type"]?.hasSuffix("/comments") == true,
+                let target = attr["Target"], !target.contains(":")
+            else { return }
+            let normalized = ((target.hasPrefix("/") ? target : "/" + folder + "/" + target) as NSString).standardizingPath
+            if normalized.hasPrefix("/xl/") { notes = String(normalized.dropFirst()) }
+        }
+        guard let notes, archive[notes] != nil else { return [:] }
+        var keys: [Int: String] = [:], index: Int?, content = ""
+        try XMLStream.read(Self.xml(archive, notes, limit: 4_000_000)) { node, attr in
+            if node == "comment" {
+                content = ""
+                let ref = attr["ref"] ?? ""
+                let letters = ref.prefix { $0.isLetter }
+                guard letters.count <= 3, letters.utf8.allSatisfy({ (65...90).contains($0) }) else { index = nil; return }
+                let pos = letters.utf8.reduce(0) { $0 * 26 + Int($1) - 64 }
+                index = letters.count <= 3 && ref.dropFirst(letters.count) == "1" && (1...250).contains(pos) ? pos - 1 : nil
+            }
+        } end: { node in
+            if node == "comment", let col = index {
+                let prefix = "SalesDrone field: "
+                if content.hasPrefix(prefix) { keys[col] = String(content.dropFirst(prefix.count)) }
+                index = nil
+            }
+        } text: {
+            if index != nil { content += $0 }
+        }
+        return keys
+    }
+
+    static func write(_ records: [[String]], name: String = "Leads", fieldKeys: [String] = []) throws -> Data {
         guard !records.isEmpty, records.count <= 1_048_576, records.allSatisfy({ $0.count <= 16_384 }) else { throw WorkbookError.oversized }
         let archive = try Archive(data: Data(), accessMode: .create)
         func entry(_ path: String, _ xml: String) throws {
@@ -135,8 +171,25 @@ struct ExcelWorkbook {
         let ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
         let rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
         let pkg = "http://schemas.openxmlformats.org/package/2006/relationships"
+        var commentsType = ""
+        if !fieldKeys.isEmpty {
+            guard fieldKeys.count == records[0].count else { throw WorkbookError.invalid }
+            let notes = fieldKeys.enumerated().map { i, key in
+                "<comment ref=\"\(columnName(i))1\" authorId=\"0\"><text><t>SalesDrone field: \(escape(key))</t></text></comment>"
+            }.joined()
+            try entry(
+                "xl/comments1.xml",
+                "<comments xmlns=\"\(ns)\"><authors><author>SalesDrone</author></authors><commentList>\(notes)</commentList></comments>"
+            )
+            try entry(
+                "xl/worksheets/_rels/sheet1.xml.rels",
+                "<Relationships xmlns=\"\(pkg)\"><Relationship Id=\"rComments\" Type=\"\(rel)/comments\" Target=\"../comments1.xml\"/></Relationships>"
+            )
+            commentsType =
+                "<Override PartName=\"/xl/comments1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml\"/>"
+        }
         try entry("[Content_Types].xml", """
-        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>
+        <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>\(commentsType)</Types>
         """)
         try entry("_rels/.rels", """
         <Relationships xmlns="\(pkg)"><Relationship Id="rId1" Type="\(rel)/officeDocument" Target="xl/workbook.xml"/></Relationships>

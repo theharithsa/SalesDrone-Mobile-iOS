@@ -20,6 +20,10 @@ An opted-in app sends one named Grail user action from each control handler. Exa
 
 The `leads.new` button and `lead.more` menu use the vendor’s local SwiftUI exclusion. The generated UIKit bridge had removed their native toolbar accessibility identifiers on iOS 18.6. The new-enquiry handler and all four choices inside the lead menu report named actions directly. Opening the system menu itself can appear as a generic UIKit interaction.
 
+## Build 9 workspace interactions
+
+Native company drilldowns, dashboard grouping, batch preview and apply, task edits, import review, email, research and administration use bounded action names. The app's route binding covers value-based SwiftUI links. Cross-screen links from email and research open the scoped record in the Leads tab. The build 9 simulator audit counted 163 named button handlers, 80 selection bindings and 9 refresh callbacks. All 158 discoverable button initializers were instrumented. The route binding covered the other 19 navigation links. Build the scheme, then run the generated-source audit below. A simulator receipt establishes instrumentation coverage. A tenant receipt requires a monitored account session.
+
 ## Check a build
 
 After building the shared scheme, run the audit against the expanded vendor build report.

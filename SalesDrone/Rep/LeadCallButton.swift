@@ -33,22 +33,32 @@ struct LeadCallButton: View {
         return contacts.compactMap(CallNumber.init).filter { seen.insert($0.url).inserted }
     }
 
+    private var phoneIcon: some View {
+        Image(systemName: "phone").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+    }
+
     var body: some View {
         let choices = numbers
         if !choices.isEmpty, session.can("leads:read") {
             let name = store.displayName(for: lead)
-            Button {
+            Group {
                 if choices.count == 1 {
-                    MobileTelemetry.action("Call lead")
-                    requested = choices[0]
+                    Button {
+                        MobileTelemetry.action("Call lead")
+                        requested = choices[0]
+                    } label: {
+                        phoneIcon
+                    }
+                    .withCustomInstrumentationConfig(.useControlName("Call lead"))
                 } else {
-                    MobileTelemetry.action("Choose lead phone number")
-                    choosing = true
+                    Button {
+                        MobileTelemetry.action("Choose lead phone number")
+                        choosing = true
+                    } label: {
+                        phoneIcon
+                    }
+                    .withCustomInstrumentationConfig(.useControlName("Choose lead phone number"))
                 }
-            } label: {
-                Image(systemName: "phone")
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(choices.count == 1

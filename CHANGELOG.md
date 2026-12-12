@@ -1,5 +1,13 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 9) — Simulator candidate
+
+- Today opens with six workspace metrics and a 14-day activity chart. Workspace insights adds selectable lead breakdowns, team workload, call outcomes, qualification and links to the underlying records.
+- Leads adds a searchable company directory, advanced filters, versioned batch preview and apply, inline stage changes, configured fields and ownership. Lead history brings dated activities and linked tasks together, with separate controls for activity corrections, contact restrictions, files and archived records.
+- Task detail adds editing, assignment, snooze, cancellation, reopen and change history. Pilot members can read and reply to email in the app. Members can configure digests and notification delivery.
+- Workspace adds native import mapping and row results, filtered workbook export and re-import, and drilldowns from Team, Assistant and Hygiene. Administrators can edit field layout, scoring, AI settings, email, roles, access tokens and reset controls.
+- Adds Firebase Messaging registration and notification links. Physical alert delivery depends on the companion server change and APNs provisioning. [Server change](https://github.com/theharithsa/SalesDrone/pull/324)
+
 ## 1.0 (build 8) — Unreleased
 
 - A branded launch screen stays visible while SalesDrone restores your account and loads Today. Signed-out users go straight to sign-in once the account check finishes.

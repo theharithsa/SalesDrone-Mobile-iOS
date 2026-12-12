@@ -24,30 +24,45 @@ struct LeadEditor: View {
     private func visible(_ key: String) -> Bool { store.fieldConfig?.hiddenFields?.contains(key) != true }
     private func label(_ key: String, _ fallback: String) -> String { store.fieldConfig?.labels?[key] ?? fallback }
 
+    private var custom: [RepCustomField] { store.fieldConfig?.customFields?.filter { !$0.deleted } ?? [] }
+    private var extra: [String] { ["location", "zone", "enquiryDate", "initialDiscussion"] + custom.map(\.id) }
+    @ViewBuilder private func editField(_ key: String) -> some View {
+        if visible(key) {
+            switch key {
+            case "name": contactField(key, "Name", $draft.name).textContentType(.name)
+            case "company": contactField(key, "Company", $draft.company).textContentType(.organizationName)
+            case "phone": contactField(key, "Phone", $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
+            case "email":
+                contactField(key, "Email", $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
+                    .autocorrectionDisabled().textInputAutocapitalization(.never)
+            case "stage": choice(key, "Sales stage", $draft.stage)
+            case "source": choice(key, "Source", $draft.source)
+            default:
+                if let path = LeadCriteria.optionalFields[key] {
+                    TextField(
+                        label(key, LeadCriteria.label(key)),
+                        text: Binding(get: { draft[keyPath: path] ?? "" }, set: { draft[keyPath: path] = $0 })
+                    ).trackInputFocus("Focus lead detail field")
+                } else if let field = custom.first(where: { $0.id == key }) {
+                    CustomLeadInput(field: field, values: $draft.customFields)
+                }
+            }
+        }
+    }
     var body: some View {
         Group {
             if available {
                 Form {
-                    Section("Contact") {
-                        if visible("name") {
-                            contactField("name", "Name", $draft.name).textContentType(.name)
+                    let contact = ["name", "company", "phone", "email"]
+                    let enquiry = ["source", "stage"]
+                    if let order = store.fieldConfig?.fieldOrder, !order.isEmpty {
+                        ForEach(RepFields.ordered(contact + enquiry + extra, by: order), id: \.self) { key in
+                            editField(key)
                         }
-                        if visible("company") {
-                            contactField("company", "Company", $draft.company).textContentType(.organizationName)
-                        }
-                        if visible("phone") {
-                            contactField("phone", "Phone", $draft.phone).textContentType(.telephoneNumber).keyboardType(.phonePad)
-                        }
-                        if visible("email") {
-                            contactField("email", "Email", $draft.email).textContentType(.emailAddress).keyboardType(.emailAddress)
-                                .autocorrectionDisabled().textInputAutocapitalization(.never)
-                        }
-                    }
-                    if visible("source") || visible("stage") {
-                        Section("Enquiry") {
-                            if visible("source") { choice("source", "Source", $draft.source) }
-                            if visible("stage") { choice("stage", "Sales stage", $draft.stage) }
-                        }
+                    } else {
+                        Section("Contact") { ForEach(contact, id: \.self) { editField($0) } }
+                        Section("Enquiry") { ForEach(enquiry, id: \.self) { editField($0) } }
+                        Section("Lead details") { ForEach(extra, id: \.self) { editField($0) } }
                     }
                     if let message { Section { Text(message).foregroundStyle(.secondary) } }
                     if needsReview {
@@ -89,7 +104,7 @@ struct LeadEditor: View {
                 Button("Save") {
                     MobileTelemetry.action("Save")
                     Task { await save() }
-                }
+                }.withCustomInstrumentationConfig(.useControlName("Save"), .doNotReportStateVariable)
                     .disabled(!available || !changes.hasChanges || needsReview || busy)
                     .accessibilityIdentifier("leadEditor.save").withCustomInstrumentationConfig(.useControlName("Save"))
             }

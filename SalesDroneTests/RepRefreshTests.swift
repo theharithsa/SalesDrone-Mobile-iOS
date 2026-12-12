@@ -15,6 +15,7 @@ final class RepRefreshTests: XCTestCase {
         await fixture.store.refresh()
         XCTAssertNil(fixture.store.loadError)
         XCTAssertEqual(fixture.store.leads.map(\.name), ["Updated lead"])
+        XCTAssertEqual(fixture.store.dashboard?.coverage.totalLeads, 1300)
     }
 
     func testTransportCancellationKeepsLastWorkspaceAndAllowsNextRefresh() async {
@@ -54,7 +55,7 @@ final class RepRefreshTests: XCTestCase {
         await firstPull.value
         await secondPull.value
 
-        XCTAssertEqual(gate.requestCount, 3, "Leads, tasks, and field options should each be requested once")
+        XCTAssertEqual(gate.requestCount, 4, "Leads, tasks, dashboard, and field options should each be requested once")
         XCTAssertEqual(fixture.store.leads.map(\.name), ["Updated lead"])
         XCTAssertNil(fixture.store.loadError)
         XCTAssertFalse(fixture.store.loading)
@@ -154,6 +155,7 @@ private final class RefreshResponseProtocol: URLProtocol {
             default:
                 body = #"{"items":[{"id":"lead","name":"Cached lead","stage":"New","version":1}]}"#
             }
+        case "dashboard": body = dashboardFixtureJSON
         case "tasks": body = #"{"items":[]}"#
         case "field-options": body = #"{"values":{}}"#
         default:

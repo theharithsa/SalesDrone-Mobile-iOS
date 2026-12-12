@@ -2,10 +2,16 @@ import Dynatrace
 import SwiftUI
 
 struct WorkspaceHome: View {
+    @EnvironmentObject private var rep: RepStore
     @EnvironmentObject private var session: AppSession
 
     var body: some View {
         List {
+            if session.can("leads:read") {
+                Section {
+                    WorkspaceDashboard(overview: true).padding(.vertical, 8)
+                }
+            }
             HStack(spacing: 14) {
                 AccountAvatar()
                 VStack(alignment: .leading, spacing: 4) {
@@ -21,6 +27,13 @@ struct WorkspaceHome: View {
                 link("Team", "person.2", .team)
             }
             Section("Manage") {
+                if session.can("leads:read") { NavigationLink("Companies", value: AppRoute.companies) }
+                if session.profile?.emailBeta == true {
+                    NavigationLink("Email Beta") { EmailInbox() }.withCustomInstrumentationConfig(
+                        .useControlName("Email Beta"), .doNotReportStateVariable)
+                }
+                NavigationLink("Email preferences") { WorkspaceSettingsEditor(kind: .mail) }.withCustomInstrumentationConfig(
+                    .useControlName("Email preferences"), .doNotReportStateVariable)
                 link("Imports", "tray.and.arrow.down", .imports)
                 link("Lead reports", "doc.text", .report)
                 link("Archives", "archivebox", .archives)

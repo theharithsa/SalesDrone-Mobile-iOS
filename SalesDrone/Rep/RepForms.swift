@@ -95,7 +95,9 @@ struct CallForm: View {
                     }
                     if session.can("tasks:write") {
                         Section {
-                            Toggle("Schedule a follow-up",isOn:$follow.animation().trackingSelection("Schedule a follow-up")).accessibilityIdentifier("call.followUp")
+                            Toggle("Schedule a follow-up", isOn: $follow.animation().trackingSelection("Schedule a follow-up"))
+                                .withCustomInstrumentationConfig(.useControlName("Schedule a follow-up"), .doNotReportStateVariable)
+                                .accessibilityIdentifier("call.followUp")
                                 .disabled(draft.disposition == "Do not contact").withCustomInstrumentationConfig(.useControlName("Schedule a follow-up"), .doNotReportStateVariable)
                             if follow {
                                 TextField("Next action",text:$next.title).trackInputFocus("Focus follow-up title").accessibilityIdentifier("call.nextAction")
@@ -158,6 +160,11 @@ struct ReminderForm: View {
                     }
                     Text("Administrative").tag("administrative")
                 }.withCustomInstrumentationConfig(.useControlName("Task type"), .doNotReportStateVariable)
+                if leadID != nil, session.can("assignments:write"), session.can("leads:edit") {
+                    AssigneePicker(
+                        selected: Binding(get: { draft.recipientUid ?? "" }, set: { draft.recipientUid = $0.isEmpty ? nil : $0 }),
+                        empty: "Myself")
+                }
                 if leadID == nil { Label("Private reminder",systemImage:"lock").font(.footnote).foregroundStyle(.secondary) }
             }
             Section {
@@ -181,98 +188,147 @@ struct ReminderForm: View {
 struct EnquiryForm: View {
     @State private var draft = RepEnquiryDraft()
     @State private var key = UUID()
-    @State private var customText: [String:String] = [:]
+    var company = ""
+    @Environment(\.dismiss) private var dismiss
+    @State private var again = false
+    @State private var busy = false
+    @State private var error: String?
+    @State private var duplicate = false
     @EnvironmentObject private var store: RepStore
     @EnvironmentObject private var session: AppSession
     private var custom: [RepCustomField] { (store.fieldConfig?.customFields ?? []).filter { !$0.deleted } }
     private func visible(_ field: String) -> Bool { !(store.fieldConfig?.hiddenFields ?? []).contains(field) }
     private func label(_ key: String,_ fallback: String) -> String { store.fieldConfig?.labels?[key] ?? fallback }
     private var complete: Bool {
-        guard draft.phone.filter(\.isNumber).count >= 6 else { return false }
+        guard draft.phone.filter(\.isNumber).count >= 7 else { return false }
         return custom.allSatisfy { field in
-            let value = customText[field.id,default:""].trimmingCharacters(in:.whitespacesAndNewlines)
-            if field.type == "checkbox" { return !field.required || value == "true" }
-            if field.required && value.isEmpty { return false }
-            if field.type == "number", !value.isEmpty { return Double(value)?.isFinite == true }
+            let value = draft.customFields[field.id]
+            if field.required && (value?.display.isEmpty ?? true) { return false }
+            if field.type == "number", let value, value != .empty, case .text = value { return false }
             return true
         }
     }
-    private func payload() -> RepEnquiryDraft {
-        var result = draft
-        result.timezone = session.preferences.timezone
-        for field in custom {
-            let raw = customText[field.id,default:""].trimmingCharacters(in:.whitespacesAndNewlines)
-            if field.type == "checkbox" { result.customFields[field.id] = .flag(raw == "true") }
-            else if !raw.isEmpty {
-                if field.type == "number", let number = Double(raw) { result.customFields[field.id] = .number(number) }
-                else { result.customFields[field.id] = .text(raw) }
+    private func save() async {
+        guard !busy, complete else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            var submitted = draft
+            submitted.timezone = session.preferences.timezone
+            try await store.createEnquiry(submitted, key: key.uuidString)
+            if again { draft = RepEnquiryDraft(); draft.company = company; duplicate = false; key = UUID() } else { dismiss() }
+        } catch {
+            duplicate = (error as? APIError)?.code == "DUPLICATE" || error as? RepIssue == .duplicate
+            self.error = error.localizedDescription
+        }
+    }
+    @ViewBuilder private func enquiryField(_ key: String) -> some View {
+        if key == "phone" || visible(key) {
+            switch key {
+            case "name":
+                LabeledContent(label(key, "Name")) {
+                    TextField("Name", text: $draft.name).trackInputFocus("Focus enquiry name").textContentType(.name)
+                        .multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.name")
+                }
+            case "company":
+                LabeledContent(label(key, "Company")) {
+                    TextField("Company", text: $draft.company).trackInputFocus("Focus enquiry company").textContentType(
+                        .organizationName
+                    ).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.company")
+                }
+            case "phone":
+                LabeledContent(label(key, "Phone")) {
+                    TextField("Required", text: $draft.phone).trackInputFocus("Focus enquiry phone").keyboardType(.phonePad)
+                        .textContentType(.telephoneNumber).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.phone")
+                }
+            case "email":
+                LabeledContent(label(key, "Email")) {
+                    TextField("Email", text: $draft.email).trackInputFocus("Focus enquiry email").keyboardType(.emailAddress)
+                        .textContentType(.emailAddress).autocorrectionDisabled().textInputAutocapitalization(.never)
+                        .multilineTextAlignment(.trailing)
+                }
+            case "source":
+                Picker(label(key, "Source"), selection: $draft.source.trackingSelection("Choose enquiry source")) {
+                    ForEach(store.fields[key] ?? [], id: \.self) { Text($0) }
+                }.withCustomInstrumentationConfig(.useControlName("Choose enquiry source"), .doNotReportStateVariable)
+            case "enquiryDate":
+                DatePicker(
+                    label(key, "Date received"), selection: $draft.enquiryDate.trackingSelection("Choose enquiry date"),
+                    displayedComponents: .date
+                ).withCustomInstrumentationConfig(.useControlName("Choose enquiry date"), .doNotReportStateVariable)
+            case "countryCode":
+                Picker(label(key, "Country code"), selection: $draft.countryCode.trackingSelection("Choose country code")) {
+                    ForEach(store.fields[key] ?? [], id: \.self) { Text($0) }
+                }.withCustomInstrumentationConfig(.useControlName("Choose country code"), .doNotReportStateVariable)
+            case "initialDiscussion":
+                TextField(label(key, "Enquiry notes"), text: $draft.notes, axis: .vertical).lineLimit(2...6).trackInputFocus(
+                    "Focus enquiry notes")
+            case "location": TextField(label(key, "Location"), text: $draft.location).trackInputFocus("Focus enquiry location")
+            case "zone": TextField(label(key, "Zone"), text: $draft.zone).trackInputFocus("Focus enquiry zone")
+            case "assignedToUid":
+                if session.can("assignments:write") {
+                    AssigneePicker(
+                        selected: Binding(get: { draft.assignedToUid ?? "" }, set: { draft.assignedToUid = $0.isEmpty ? nil : $0 }),
+                        empty: "Default owner")
+                }
+            default:
+                if let field = custom.first(where: { $0.id == key }) { CustomLeadInput(field: field, values: $draft.customFields) }
             }
         }
-        return result
     }
     var body: some View {
         Form {
-            Section("Contact") {
-                if visible("name") { LabeledContent(label("name","Name")) {
-                    TextField("Name",text:$draft.name).trackInputFocus("Focus enquiry name").textContentType(.name).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.name")
-                } }
-                if visible("company") { LabeledContent(label("company","Company")) {
-                    TextField("Company",text:$draft.company).trackInputFocus("Focus enquiry company").textContentType(.organizationName).multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.company")
-                } }
-                LabeledContent(label("phone","Phone")) {
-                    TextField("Required",text:$draft.phone).trackInputFocus("Focus enquiry phone").keyboardType(.phonePad).textContentType(.telephoneNumber)
-                        .multilineTextAlignment(.trailing).accessibilityIdentifier("enquiry.phone")
+            let contact = ["name", "company", "phone", "email"]
+            let primary = ["source", "enquiryDate"]
+            let additional = ["countryCode", "initialDiscussion", "location", "zone", "assignedToUid"]
+            if let order = store.fieldConfig?.fieldOrder, !order.isEmpty {
+                ForEach(RepFields.ordered(contact + primary + additional + custom.map(\.id), by: order), id: \.self) { key in
+                    enquiryField(key)
                 }
-                if visible("email") { LabeledContent(label("email","Email")) {
-                    TextField("Email",text:$draft.email).trackInputFocus("Focus enquiry email").keyboardType(.emailAddress).textContentType(.emailAddress)
-                        .autocorrectionDisabled().textInputAutocapitalization(.never).multilineTextAlignment(.trailing)
-                } }
-            }
-            Section("Enquiry") {
-                if visible("source") { Picker(label("source","Source"),selection:$draft.source.trackingSelection("Choose enquiry source")) {
-                    ForEach(store.fields["source"] ?? [],id:\.self) { Text($0) }
-                }.withCustomInstrumentationConfig(.useControlName("Choose enquiry source"), .doNotReportStateVariable) }
-                DatePicker(label("enquiryDate","Date received"),selection:$draft.enquiryDate.trackingSelection("Choose enquiry date"),displayedComponents:.date).withCustomInstrumentationConfig(.useControlName("Choose enquiry date"), .doNotReportStateVariable)
-                TrackedDisclosure("Toggle additional enquiry fields", title: Text("Additional fields")) {
-                    if visible("countryCode") { Picker(label("countryCode","Country code"),selection:$draft.countryCode.trackingSelection("Choose country code")) {
-                        ForEach(store.fields["countryCode"] ?? [],id:\.self) { Text($0) }
-                    }.withCustomInstrumentationConfig(.useControlName("Choose country code"), .doNotReportStateVariable) }
-                    if visible("initialDiscussion") { TextField(label("initialDiscussion","Enquiry notes"),text:$draft.notes,axis:.vertical).trackInputFocus("Focus enquiry notes").lineLimit(2...6) }
-                }
-            }
-            if !custom.isEmpty {
-                Section("Workspace fields") {
-                    ForEach(custom) { field in
-                        let fieldName = field.required ? field.label + " (required)" : field.label
-                        let text = Binding(get:{ customText[field.id,default:""] },set:{ customText[field.id] = $0 })
-                        switch field.type {
-                        case "checkbox":
-                            Toggle(fieldName,isOn:Binding(get:{ text.wrappedValue == "true" },set:{ text.wrappedValue = $0 ? "true" : "false" }).trackingSelection("Change custom switch")).withCustomInstrumentationConfig(.useControlName("Change custom switch"), .doNotReportStateVariable)
-                        case "select":
-                            Picker(fieldName,selection:text.trackingSelection("Choose custom option")) {
-                                Text("Choose").tag("")
-                                ForEach(field.options,id:\.self) { Text($0) }
-                            }.withCustomInstrumentationConfig(.useControlName("Choose custom option"), .doNotReportStateVariable)
-                        case "number":
-                            TextField(fieldName,text:text).trackInputFocus("Focus custom number").keyboardType(.numbersAndPunctuation)
-                        case "date":
-                            LabeledContent(fieldName) { TextField("YYYY-MM-DD",text:text).trackInputFocus("Focus custom date").multilineTextAlignment(.trailing).autocorrectionDisabled() }
-                        default:
-                            TextField(fieldName,text:text,axis:field.type == "textarea" ? .vertical : .horizontal).trackInputFocus("Focus custom text")
-                        }
+            } else {
+                Section("Contact") { ForEach(contact, id: \.self) { enquiryField($0) } }
+                Section("Enquiry") {
+                    ForEach(primary, id: \.self) { enquiryField($0) }
+                    TrackedDisclosure("Toggle additional enquiry fields", title: Text("Additional fields")) {
+                        ForEach(additional, id: \.self) { enquiryField($0) }
                     }
                 }
+                if !custom.isEmpty { Section("Workspace fields") { ForEach(custom) { enquiryField($0.id) } } }
+            }
+            Toggle("Add another after saving", isOn: $again.trackingSelection("Add another after saving"))
+                .withCustomInstrumentationConfig(.useControlName("Add another after saving"), .doNotReportStateVariable)
+            if duplicate {
+                Toggle(
+                    "Create a separate enquiry for this contact",
+                    isOn: $draft.allowDuplicate.trackingSelection("Create a separate enquiry for this contact")
+                ).withCustomInstrumentationConfig(
+                    .useControlName("Create a separate enquiry for this contact"), .doNotReportStateVariable)
             }
         }.environment(\.timeZone,TimeZone(identifier:session.preferences.timezone) ?? .current)
         .navigationTitle("New enquiry")
         .onAppear {
+                if draft.company.isEmpty { draft.company = company }
             if !((store.fields["source"] ?? []).contains(draft.source)) { draft.source = store.fields["source"]?.first ?? "" }
             if !((store.fields["countryCode"] ?? []).contains(draft.countryCode)) { draft.countryCode = store.fields["countryCode"]?.first ?? "+91" }
         }
-        .onValueChange(of:payload()) { _ in key = UUID() }
-        .modifier(EntryToolbar(label:"Add",allowed:session.can("leads:create") && complete) {
-            try await store.createEnquiry(payload(),key:key.uuidString)
-        })
+            .onValueChange(of: draft) { _ in key = UUID() }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        MobileTelemetry.action("Cancel")
+                        dismiss()
+                    }.withCustomInstrumentationConfig(.useControlName("Cancel"), .doNotReportStateVariable).disabled(busy)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") {
+                        MobileTelemetry.action("Add")
+                        Task { await save() }
+                    }.withCustomInstrumentationConfig(.useControlName("Add"), .doNotReportStateVariable).disabled(
+                        !complete || busy || !session.can("leads:create")
+                    ).accessibilityIdentifier("rep.save")
+                }
+            }.interactiveDismissDisabled(busy).repError($error)
+
     }
 }
 

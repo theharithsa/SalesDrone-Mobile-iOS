@@ -96,6 +96,7 @@ struct AccountPreferences: Codable, Equatable {
         self.defaults = defaults
         self.auth = auth ?? LiveSession(enabled: enableLive)
     }
+    @Published var demoSettings: [String: CRMValue] = [:]
     var bookMode: Bool { preferences.bookMode }
     var uid: String? { mode == .demo ? "demo" : profile?.identity.uid }
     var displayName: String { mode == .demo ? "Meera Kapoor" : (profile?.identity.name ?? profile?.identity.email ?? "Account") }
@@ -202,6 +203,7 @@ struct AccountPreferences: Codable, Equatable {
     }
 
     func signOut(rep: RepStore) {
+        demoSettings.removeAll()
         generation = UUID()
         let live = mode == .live || startup != .ready
         rep.clear()

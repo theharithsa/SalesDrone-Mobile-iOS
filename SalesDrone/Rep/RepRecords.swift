@@ -16,8 +16,26 @@ struct RepLead: Identifiable, Codable, Equatable {
     var doNotContact = false
     var needsReview = false
     var archived = false
+    var createdAt: Date?
     var archivedAt: String?
     var customFields: [String: RepFieldValue] = [:]
+    var location: String?
+    var zone: String?
+    var enquiryDate: String?
+    var initialDiscussion: String?
+    var serial: String?
+    var legacyStatus: String?
+    var followUp1: String?
+    var followUp2: String?
+    var followUp3: String?
+    var followUp4: String?
+    var comments: String?
+    var latestComment: String?
+    var lastCallOutcome: String?
+    var lastContactAt: String?
+    var jobTitle: String?
+    var website: String?
+    var tags: [String]?
     var initials: String { String(displayName.split(separator: " ").prefix(2).compactMap(\.first)).uppercased() }
     var displayName: String { [name, company, phone].first { !$0.isEmpty } ?? "Unnamed lead" }
     var canContact: Bool { !doNotContact && !needsReview }
@@ -28,6 +46,7 @@ extension RepLead {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         id = try fields.decode(String.self, forKey: .id)
         archived = try fields.decodeIfPresent(Bool.self, forKey: .archived) ?? false
+        createdAt = try fields.decodeIfPresent(Date.self, forKey: .createdAt)
         archivedAt = try fields.decodeIfPresent(String.self, forKey: .archivedAt)
         name = try fields.decode(String.self, forKey: .name)
         company = try fields.decodeIfPresent(String.self, forKey: .company) ?? ""
@@ -40,6 +59,23 @@ extension RepLead {
         customFields = try fields.decodeIfPresent([String: RepFieldValue].self, forKey: .customFields) ?? [:]
         email = try fields.decodeIfPresent(String.self, forKey: .email) ?? ""
         source = try fields.decodeIfPresent(String.self, forKey: .source) ?? ""
+        location = try fields.decodeIfPresent(String.self, forKey: .location)
+        zone = try fields.decodeIfPresent(String.self, forKey: .zone)
+        enquiryDate = try fields.decodeIfPresent(String.self, forKey: .enquiryDate)
+        initialDiscussion = try fields.decodeIfPresent(String.self, forKey: .initialDiscussion)
+        serial = try fields.decodeIfPresent(String.self, forKey: .serial)
+        legacyStatus = try fields.decodeIfPresent(String.self, forKey: .legacyStatus)
+        followUp1 = try fields.decodeIfPresent(String.self, forKey: .followUp1)
+        followUp2 = try fields.decodeIfPresent(String.self, forKey: .followUp2)
+        followUp3 = try fields.decodeIfPresent(String.self, forKey: .followUp3)
+        followUp4 = try fields.decodeIfPresent(String.self, forKey: .followUp4)
+        comments = try fields.decodeIfPresent(String.self, forKey: .comments)
+        latestComment = try fields.decodeIfPresent(String.self, forKey: .latestComment)
+        lastCallOutcome = try fields.decodeIfPresent(String.self, forKey: .lastCallOutcome)
+        lastContactAt = try fields.decodeIfPresent(String.self, forKey: .lastContactAt)
+        jobTitle = try fields.decodeIfPresent(String.self, forKey: .jobTitle)
+        tags = try fields.decodeIfPresent([String].self, forKey: .tags)
+        website = try fields.decodeIfPresent(String.self, forKey: .website)
         assignedToUid = try fields.decodeIfPresent(String.self, forKey: .assignedToUid)
         doNotContact = try fields.decodeIfPresent(Bool.self, forKey: .doNotContact) ?? false
         needsReview = try fields.decodeIfPresent(Bool.self, forKey: .needsReview) ?? false
@@ -50,6 +86,8 @@ extension RepLead {
 struct RepLeadPatch: Encodable {
     let expectedVersion: Int
     let name, company, phone, email, source, stage: String?
+    let location, zone, enquiryDate, initialDiscussion: String?
+    let customFields: [String: RepFieldValue]?
 
     init(original: RepLead, edited: RepLead) {
         expectedVersion = original.version
@@ -64,9 +102,18 @@ struct RepLeadPatch: Encodable {
         email = original.email == edited.email ? nil : difference(original.email, edited.email.lowercased())
         source = difference(original.source, edited.source)
         stage = difference(original.stage, edited.stage)
+        location = difference(original.location ?? "", edited.location ?? "")
+        zone = difference(original.zone ?? "", edited.zone ?? "")
+        enquiryDate = difference(original.enquiryDate ?? "", edited.enquiryDate ?? "")
+        initialDiscussion = difference(original.initialDiscussion ?? "", edited.initialDiscussion ?? "")
+        let changed = edited.customFields.filter { original.customFields[$0.key] != $0.value }
+        customFields = changed.isEmpty ? nil : changed
     }
 
-    var hasChanges: Bool { [name, company, phone, email, source, stage].contains { $0 != nil } }
+    var hasChanges: Bool {
+        customFields != nil
+            || [name, company, phone, email, source, stage, location, zone, enquiryDate, initialDiscussion].contains { $0 != nil }
+    }
 
     func applying(to lead: RepLead) -> RepLead {
         var result = lead
@@ -80,6 +127,11 @@ struct RepLeadPatch: Encodable {
         result.email = email ?? lead.email
         result.source = source ?? lead.source
         result.stage = stage ?? lead.stage
+        if let location { result.location = location }
+        if let zone { result.zone = zone }
+        if let enquiryDate { result.enquiryDate = enquiryDate }
+        if let initialDiscussion { result.initialDiscussion = initialDiscussion }
+        if let customFields { result.customFields.merge(customFields) { _, updated in updated } }
         return result
     }
 }
@@ -93,10 +145,16 @@ struct RepActivity: Identifiable, Codable {
     var outcome: String?
     var disposition: String?
     var actorUid: String?
+    var imported: Bool?
+    var sourceColumn: String?
+    var revision: Int?
+    var durationSeconds: Int?
+    var autoReminder: CRMValue?
 }
 
 struct RepTask: Identifiable, Codable {
     var id: String
+    var createdAt: Date?
     var title: String
     var dueAt: Date
     var leadId: String?
@@ -106,12 +164,15 @@ struct RepTask: Identifiable, Codable {
     var canManage: Bool?
     var canEditOwn: Bool?
     var latestComment: String?
+    var recipientUid: String?
+    var changeHistory: [CRMValue]?
     var lead: LeadSummary?
     struct LeadSummary: Codable { let id: String; let name: String; let company: String? }
     var mayComplete: Bool { canManage == true || canEditOwn == true }
 }
 
 struct RepFile: Identifiable, Codable {
+    var version: Int? = nil
     let id: String
     let name: String
     let size: Int
@@ -135,6 +196,10 @@ struct RepJourney: Decodable {
 struct RepPage<Element: Decodable>: Decodable { let items: [Element]; let nextCursor: String? }
 
 struct RepEnquiryDraft: Equatable {
+    var assignedToUid: String?
+    var allowDuplicate = false
+    var location = ""
+    var zone = ""
     var name = ""
     var company = ""
     var phone = ""
@@ -148,6 +213,7 @@ struct RepEnquiryDraft: Equatable {
 }
 
 struct RepReminderDraft: Encodable, Equatable {
+    var recipientUid: String?
     var title = ""
     var dueAt = Date.now.addingTimeInterval(3600)
     var timezone = TimeZone.current.identifier
@@ -204,8 +270,16 @@ struct RepFields: Decodable {
     let labels: [String: String]?
     let hiddenFields: [String]?
     let customFields: [RepCustomField]?
+    var fieldOrder: [String]? = nil
     let headerFields: [String]?
 }
+extension RepFields {
+    static func ordered(_ keys: [String], by order: [String]?) -> [String] {
+        var remaining = Set(keys)
+        return ((order ?? []) + keys).filter { remaining.remove($0) != nil }
+    }
+}
+
 enum RepIssue: String, LocalizedError {
     case signedOut = "Sign in again to continue."
     case unavailable = "You no longer have access to this lead."
@@ -226,6 +300,7 @@ struct RepSnapshot: Codable {
     var archivedLeads: [RepLead]?
     var stageHistory: [String: [RepJourney.Change]]?
     var uploadedFiles: [String: [RepFile]]?
+    var removedFiles: [String: [String]]?
 
     mutating func recordStage(id: String, from: String, to: String) {
         var history = stageHistory ?? [:]
@@ -249,7 +324,7 @@ struct RepSnapshot: Codable {
         var data = Self()
         data.leads = rows.enumerated().map { i, row in
             RepLead(id: row.0, name: row.1, company: row.2, stage: row.3, phone: "+1202555010\(i)",
-                    source: "Referral", assignedToUid: i < 4 ? "demo" : nil)
+                source: "Referral", assignedToUid: i < 4 ? "demo" : nil, createdAt: due(-i, 9))
         }
         data.activities = [
             RepActivity(id: "proposal", leadId: "anika", type: "note", notes: "Sent the revised proposal. Anika asked for a call after her team review.", createdAt: due(-1,16,12), actorUid: "demo"),
