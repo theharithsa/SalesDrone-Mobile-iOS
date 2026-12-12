@@ -1,5 +1,9 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 5) — Unreleased
+
+- Leads uses the same sales stage comparison as the web app. The list shows the active filters, updates when you save a lead, and offers a retry if a request fails.
+
 ## 1.0 (build 4) — Unreleased
 
 - View saved phone numbers in lead details. Tap the phone icon in Leads to call an eligible number. If the lead has several callable numbers, choose the one to use before confirming in iOS.

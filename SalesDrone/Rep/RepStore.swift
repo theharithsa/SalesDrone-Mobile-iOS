@@ -3,7 +3,12 @@ import Combine
 
 @MainActor
 final class RepStore: ObservableObject {
-    @Published private var records = RepSnapshot()
+    @Published private var records = RepSnapshot() {
+        didSet {
+            if oldValue.leads != records.leads { leadRevision &+= 1 }
+        }
+    }
+    private(set) var leadRevision: UInt64 = 0
     @Published private(set) var fields: [String: [String]] = [:]
     @Published private(set) var fieldConfig: RepFields?
     @Published private(set) var loading = false
@@ -166,22 +171,51 @@ final class RepStore: ObservableObject {
     func search(_ query: String, cursor: String? = nil, stage: String = "", assignedTo: String? = nil) async throws -> RepPage<RepLead> {
         guard let api else {
             guard isDemo else { throw RepIssue.signedOut }
+            let selectedStage = Self.normalizedStage(stage)
             let items = leads.filter { record in
-                (stage.isEmpty || stage == record.stage) &&
+                (stage.isEmpty || Self.normalizedStage(record.stage) == selectedStage) &&
                 (assignedTo == nil || assignedTo == record.assignedToUid) &&
                 (query.isEmpty || [record.name,record.company,record.phone,record.email].contains { $0.localizedCaseInsensitiveContains(query) })
             }
             return .init(items:items, nextCursor:nil)
         }
         let token = generation
-        var params = [URLQueryItem(name:"limit",value:"50")]
-        if !query.isEmpty { params.append(.init(name:"search",value:query)) }
-        if !stage.isEmpty { params.append(.init(name:"stage",value:stage)) }
-        if let assignedTo { params.append(.init(name:"assignedToUid",value:assignedTo)) }
-        if let cursor { params.append(.init(name:"cursor",value:cursor)) }
-        let page: RepPage<RepLead> = try await api.request("/leads", query: params)
-        try active(token)
-        return page
+        var params = [URLQueryItem(name: "limit", value: "50")]
+        if !query.isEmpty { params.append(.init(name: "search", value: query)) }
+        if !stage.isEmpty { params.append(.init(name: "stage", value: stage)) }
+        if !stage.isEmpty || assignedTo != nil {
+            // Supplying filters selects the web directory's normalized, workspace-scoped comparison.
+            // Its column predicate supports self-assignment for members of every role.
+            let columns = assignedTo.map { [["field": "assignedToUid", "op": "equals", "value": $0]] } ?? []
+            let encoded = try JSONEncoder().encode(columns)
+            params.append(.init(name: "filters", value: String(decoding: encoded, as: UTF8.self)))
+        }
+
+        // The API can reach its scan limit before a match. Leave a continuation for
+        // the UI after ten pages so a very sparse filter doesn't hold the screen open.
+        var nextCursor = cursor
+        var seen = Set<String>()
+        if let cursor { seen.insert(cursor) }
+        for _ in 0..<10 {
+            var pageQuery = params
+            if let nextCursor { pageQuery.append(.init(name: "cursor", value: nextCursor)) }
+            let page: RepPage<RepLead> = try await api.request("/leads", query: pageQuery)
+            try active(token)
+            if let after = page.nextCursor, !seen.insert(after).inserted { throw RepIssue.badPage }
+            // Firebase UIDs are case-sensitive. The general-purpose column filter is not.
+            let matches = assignedTo.map { uid in page.items.filter { $0.assignedToUid == uid } } ?? page.items
+            if !matches.isEmpty || page.nextCursor == nil {
+                return .init(items: matches, nextCursor: page.nextCursor)
+            }
+            nextCursor = page.nextCursor
+        }
+        return .init(items: [], nextCursor: nextCursor)
+    }
+
+    private static func normalizedStage(_ stage: String) -> String {
+        stage.precomposedStringWithCompatibilityMapping
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased(with: Locale(identifier: "en"))
     }
 
     func segment(_ id: String) throws -> String {
