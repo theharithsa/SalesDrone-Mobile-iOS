@@ -3,6 +3,20 @@ import XCTest
 
 @MainActor
 final class RepRefreshTests: XCTestCase {
+    func testInterruptedFirstReadOffersRecoveryAndCanLoadToday() async {
+        let fixture = RefreshFixture()
+        fixture.response = "cancelled"
+        await fixture.store.startLive(api: fixture.api)
+        XCTAssertNotNil(fixture.store.loadError)
+        XCTAssertFalse(fixture.store.loading)
+        XCTAssertTrue(fixture.store.leads.isEmpty)
+
+        fixture.response = "updated"
+        await fixture.store.refresh()
+        XCTAssertNil(fixture.store.loadError)
+        XCTAssertEqual(fixture.store.leads.map(\.name), ["Updated lead"])
+    }
+
     func testTransportCancellationKeepsLastWorkspaceAndAllowsNextRefresh() async {
         let fixture = RefreshFixture()
         await fixture.store.startLive(api: fixture.api)
@@ -81,7 +95,7 @@ final class RepRefreshTests: XCTestCase {
 }
 
 @MainActor
-private final class RefreshFixture {
+final class RefreshFixture {
     var response = "initial"
     let store = RepStore()
     var gate: AuthorizationGate?
@@ -96,7 +110,7 @@ private final class RefreshFixture {
 }
 
 @MainActor
-private final class AuthorizationGate {
+final class AuthorizationGate {
     let started: XCTestExpectation
     private(set) var requestCount = 0
     private var isOpen = false

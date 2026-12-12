@@ -47,14 +47,42 @@ struct SalesDroneApp: App {
 
 private struct SessionRoot: View {
     @EnvironmentObject private var session: AppSession
+    @EnvironmentObject private var rep: RepStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group {
-            if session.mode == .signedOut { SignInView() }
-            else { SalesDroneTabs().id(session.uid) }
+        ZStack {
+            switch session.startup {
+            case .loading:
+                LaunchSplash()
+            case .failed(let message):
+                VStack(spacing: 16) {
+                    Image("SalesDroneMark").resizable().scaledToFit().frame(width: 64, height: 64)
+                        .accessibilityHidden(true)
+                    Text("Couldn’t open your workspace").font(.title2.bold())
+                    Text(message).foregroundStyle(.secondary)
+                    Button("Retry") {
+                        MobileTelemetry.action("Retry workspace startup")
+                        Task { await session.restore(rep: rep) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("launch.retry")
+                    .withCustomInstrumentationConfig(.useControlName("Retry workspace startup"))
+                    Button("Sign out") {
+                        MobileTelemetry.action("Sign out during startup")
+                        session.signOut(rep: rep)
+                    }
+                    .accessibilityIdentifier("launch.signOut")
+                    .withCustomInstrumentationConfig(.useControlName("Sign out during startup"))
+                }
+                .multilineTextAlignment(.center)
+                .padding()
+            case .ready:
+                if session.mode == .signedOut { SignInView() }
+                else { SalesDroneTabs().id(session.uid) }
+            }
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: session.mode)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: session.startup)
         .alert("SalesDrone", isPresented: Binding(
             get: { session.notice != nil },
             set: { if !$0 { session.notice = nil } }
@@ -64,6 +92,24 @@ private struct SessionRoot: View {
                 session.notice = nil
             }.withCustomInstrumentationConfig(.useControlName("OK"))
         } message: { Text(session.notice ?? "") }
+    }
+}
+
+private struct LaunchSplash: View {
+    var body: some View {
+        ZStack {
+            Color(uiColor: .systemBackground)
+            Image("SalesDroneMark")
+                .resizable().scaledToFit()
+                .frame(width: 80, height: 80)
+            ProgressView()
+                .tint(.secondary)
+                .offset(y: 76)
+        }
+        .ignoresSafeArea()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Opening SalesDrone")
+        .accessibilityIdentifier("launch.splash")
     }
 }
 

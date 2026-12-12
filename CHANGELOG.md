@@ -1,5 +1,9 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 8) — Unreleased
+
+- A branded launch screen stays visible while SalesDrone restores your account and loads Today. Signed-out users go straight to sign-in once the account check finishes.
+
 ## 1.0 (build 7) — Unreleased
 
 - Pulling to refresh Today keeps the current workspace visible when iOS cancels an interrupted refresh. A network failure still offers Retry.

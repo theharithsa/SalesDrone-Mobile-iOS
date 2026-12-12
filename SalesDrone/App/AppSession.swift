@@ -1,6 +1,7 @@
 import SwiftUI
 
 enum SessionMode { case signedOut, demo, live }
+enum StartupState: Equatable { case loading, ready, failed(String) }
 
 enum DisplayMode: String, Codable, CaseIterable, Identifiable {
     case system, light, dark
@@ -72,6 +73,7 @@ struct AccountPreferences: Codable, Equatable {
 }
 
 @MainActor final class AppSession: ObservableObject {
+    @Published private(set) var startup: StartupState = .loading
     @Published private(set) var mode = SessionMode.signedOut
     @Published private(set) var profile: LiveProfile?
     @Published private(set) var preferences = AccountPreferences()
@@ -81,18 +83,18 @@ struct AccountPreferences: Codable, Equatable {
     @Published var preview: AccountPreferences?
     @Published var notice: String?
     private(set) var api: SalesDroneAPI?
-    let auth: LiveSession
+    let auth: any SessionAuthenticating
     private let defaults: UserDefaults
     private let monitoring: MobileTelemetry?
     private var generation = UUID()
-    private var started = false
     private let activeDemoKey = "session.demo.active"
     private let demoPreferencesKey = "preferences.demo.v1"
 
-    init(defaults: UserDefaults = .standard, enableLive: Bool = true, monitoring: MobileTelemetry? = nil) {
+    init(defaults: UserDefaults = .standard, enableLive: Bool = true,
+         monitoring: MobileTelemetry? = nil, auth: (any SessionAuthenticating)? = nil) {
         self.monitoring = monitoring
         self.defaults = defaults
-        self.auth = LiveSession(enabled: enableLive)
+        self.auth = auth ?? LiveSession(enabled: enableLive)
     }
     var bookMode: Bool { preferences.bookMode }
     var uid: String? { mode == .demo ? "demo" : profile?.identity.uid }
@@ -106,15 +108,28 @@ struct AccountPreferences: Codable, Equatable {
     func can(_ capability: String) -> Bool { mode == .demo || (mode == .live && profile?.capabilities.contains(capability) == true) }
 
     func restore(rep: RepStore) async {
-        guard !started else { return }
-        started = true
+        guard startup != .ready, !busy else { return }
+        startup = .loading
         if defaults.bool(forKey: activeDemoKey) { enterDemo(rep: rep); return }
-        guard auth.isConfigured else { return }
+        let attempt = generation
         busy = true
         defer { busy = false }
         do {
-            if let existing = try await auth.restore() { try await enterLive(existing, rep: rep) }
-        } catch { notice = error.localizedDescription }
+            let existing = try await auth.restore()
+            guard generation == attempt else { return }
+            if let existing { try await enterLive(existing, rep: rep) }
+            else { startup = .ready }
+        } catch {
+            guard generation == attempt else { return }
+            if let failure = error as? APIError,
+               failure.status == 401 || (failure.status == 403 && failure.code != "APP_CHECK") {
+                signOut(rep: rep)
+                notice = "Sign in again to confirm your workspace access."
+            } else {
+                let message = error is CancellationError ? "Your connection was interrupted." : error.localizedDescription
+                startup = .failed(message)
+            }
+        }
     }
 
     func enterDemo(rep: RepStore) {
@@ -131,6 +146,7 @@ struct AccountPreferences: Codable, Equatable {
         defaults.set(true, forKey: activeDemoKey)
         monitoring?.updateIdentity(uid: nil, email: nil)
         mode = .demo
+        startup = .ready
     }
 
     func signIn(rep: RepStore) async {
@@ -144,6 +160,7 @@ struct AccountPreferences: Codable, Equatable {
 
     private func enterLive(_ incoming: LiveProfile, rep: RepStore) async throws {
         guard incoming.isMember else {
+            startup = .ready
             if incoming.invitation != nil {
                 pendingInvite = incoming
                 showingInvite = true
@@ -155,6 +172,8 @@ struct AccountPreferences: Codable, Equatable {
         }
         let client = try auth.client(for: incoming)
         generation = UUID()
+        let attempt = generation
+        startup = .loading
         profile = incoming
         api = client
         preferences = AccountPreferences(incoming.preferences)
@@ -162,6 +181,7 @@ struct AccountPreferences: Codable, Equatable {
         monitoring?.updateIdentity(uid: incoming.identity.uid, email: incoming.identity.email)
         mode = .live
         await rep.startLive(api: client)
+        if generation == attempt { startup = .ready }
     }
 
     func acceptInvite(_ invited: LiveProfile, rep: RepStore) async {
@@ -183,7 +203,7 @@ struct AccountPreferences: Codable, Equatable {
 
     func signOut(rep: RepStore) {
         generation = UUID()
-        let live = mode == .live
+        let live = mode == .live || startup != .ready
         rep.clear()
         preview = nil
         pendingInvite = nil
@@ -191,6 +211,7 @@ struct AccountPreferences: Codable, Equatable {
         defaults.set(false, forKey: activeDemoKey)
         monitoring?.updateIdentity(uid: nil, email: nil)
         mode = .signedOut
+        startup = .ready
         api = nil
         profile = nil
         preferences = AccountPreferences()
