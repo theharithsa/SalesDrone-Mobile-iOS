@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class MobileTelemetryTests: XCTestCase {
-    private final class Agent: MobileMonitoringAgent {
+    final class Agent: MobileMonitoringAgent {
         var starts = 0
         var choices = [Bool]()
         var tags = [String?]()

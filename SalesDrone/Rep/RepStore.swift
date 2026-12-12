@@ -96,7 +96,12 @@ final class RepStore: ObservableObject {
     func startLive(api: SalesDroneAPI) async {
         clear()
         self.api = api
+        let token = generation
         await refresh()
+        // An interrupted first read has no previous snapshot to display. Give Today its normal retry.
+        if generation == token, fieldConfig == nil, loadError == nil, !loading {
+            loadError = "Your workspace couldn’t finish loading. Try again."
+        }
     }
 
     private func commit(_ next: RepSnapshot) throws {

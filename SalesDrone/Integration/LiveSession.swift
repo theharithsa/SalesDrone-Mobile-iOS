@@ -19,7 +19,18 @@ private final class AttestationFactory: NSObject, AppCheckProviderFactory {
 #endif
 
 @MainActor
-final class LiveSession {
+protocol SessionAuthenticating {
+    func restore() async throws -> LiveProfile?
+    func signIn() async throws -> LiveProfile
+    func signOut() throws
+    func acceptInvitation(_ profile: LiveProfile) async throws -> LiveProfile
+    func client(for profile: LiveProfile) throws -> SalesDroneAPI
+    func googlePhotoURL(for uid: String) -> URL?
+    func handle(_ url: URL) -> Bool
+}
+
+@MainActor
+final class LiveSession: SessionAuthenticating {
     private var generation = UUID()
     private var origin: URL?
     var isConfigured: Bool { origin != nil }
