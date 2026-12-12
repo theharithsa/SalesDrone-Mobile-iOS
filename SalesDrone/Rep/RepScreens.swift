@@ -31,7 +31,7 @@ struct RepRoot: View {
         }
         .refreshable {
             MobileTelemetry.action("Refresh rep workspace")
-            await store.refresh()
+            await store.refreshFromPull()
         }
     }
 }
@@ -358,7 +358,7 @@ private struct DirectoryScreen: View {
         .refreshable {
             MobileTelemetry.action("Refresh lead directory")
             let requested = filter
-            await store.refresh()
+            await store.refreshFromPull()
             // A changed lead revision already starts a fresh task for the active filter.
             if filter == requested { await load(filter: requested) }
         }

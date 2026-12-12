@@ -208,6 +208,15 @@ final class SalesDroneAPI {
         if let key { request.setValue(key.uuidString, forHTTPHeaderField: "Idempotency-Key") }
 
         let operation = MobileAPITelemetry.operation(method: method, path: path)
+        do {
+            return try await perform(request, operation: operation)
+        } catch let error as URLError where error.code == .cancelled {
+            // URLSession can cancel a request even when the awaiting Swift task is still active.
+            throw CancellationError()
+        }
+    }
+
+    private func perform(_ request: URLRequest, operation: String?) async throws -> Data {
         for attempt in 0...1 {
             try Task.checkCancellation()
             try await validateSession()

@@ -1,5 +1,9 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 7) — Unreleased
+
+- Pulling to refresh Today keeps the current workspace visible when iOS cancels an interrupted refresh. A network failure still offers Retry.
+
 ## 1.0 (build 6) — Unreleased
 
 - About opens [salesdrone.in](https://salesdrone.in) and checks the web version there. Lead initials appear in circles in the directory, lead details, Today, Search and Book Mode.

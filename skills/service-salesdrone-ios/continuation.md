@@ -4,6 +4,8 @@ The owner approved design revision 3 and its motion walkthrough on 11 December 2
 
 ## Implemented
 
+Build 7 keeps interrupted pull-to-refresh requests from showing a Retry banner on Today. Check cancellation with loaded workspace data, then test a network failure and a successful retry. [Workspace refresh tests](../../SalesDroneTests/RepRefreshTests.swift)
+
 Build 5 loads sales stage results through the same scoped filter endpoint as the web directory. A page with a continuation cursor can have zero matches. Keep the active filter visible and test adding a lead while its stage is selected. [Directory filter tests](../../SalesDroneTests/LeadDirectoryFilterTests.swift)
 
 Build 4 displays saved lead contact numbers and opens Phone from the lead list or detail screen. Check restricted and archived leads, field visibility, and multiple-number selection whenever these shortcuts change. Use fictional contacts to test the handoff. Account photo rendering can be checked with the synthetic image fixture in `AccountAvatarTests`.
