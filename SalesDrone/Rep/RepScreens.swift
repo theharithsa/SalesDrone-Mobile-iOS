@@ -85,8 +85,11 @@ struct RepMonogram: View {
     var body: some View {
         Text(String(name.split(separator: " ").prefix(2).compactMap(\.first)).uppercased())
             .font(size > 45 ? .headline : .subheadline.weight(.semibold))
-            .frame(width:size,height:size)
-            .background(Color(uiColor:.tertiarySystemFill),in:RoundedRectangle(cornerRadius:6))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .padding(.horizontal, 4)
+            .frame(width: size, height: size)
+            .background(Color(uiColor: .tertiarySystemFill), in: Circle())
             .accessibilityHidden(true)
     }
 }
