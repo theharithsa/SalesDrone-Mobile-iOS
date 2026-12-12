@@ -1,5 +1,9 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 6) — Unreleased
+
+- About opens [salesdrone.in](https://salesdrone.in) and checks the web version there. Lead initials appear in circles in the directory, lead details, Today, Search and Book Mode.
+
 ## 1.0 (build 5) — Unreleased
 
 - Leads uses the same sales stage comparison as the web app. The list shows the active filters, updates when you save a lead, and offers a retry if a request fails.

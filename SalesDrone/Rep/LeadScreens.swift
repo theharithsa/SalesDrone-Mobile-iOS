@@ -249,7 +249,7 @@ struct BookScreen: View {
                                 nav.push(.lead(lead.id))
                             } label: {
                                 HStack(alignment:.top) {
-                                    Text(String(name.prefix(1))).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).frame(width:25,alignment:.leading)
+                                    RepMonogram(name: name, size: 32)
                                     VStack(alignment:.leading,spacing:6) {
                                         Text(name).font(.headline)
                                         Text(lead.company).font(.subheadline)

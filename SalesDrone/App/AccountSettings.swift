@@ -55,7 +55,7 @@ struct AccountSettings: View {
 }
 
 struct AboutView: View {
-    private static let website = URL(string: "https://sales-drone-avinya.firebaseapp.com")!
+    private static let website = URL(string: "https://salesdrone.in")!
     private static let firebasePrivacy = URL(string: "https://firebase.google.com/support/privacy")!
 
     @Environment(\.openURL) private var openURL
