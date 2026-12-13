@@ -1,5 +1,13 @@
 # SalesDrone iOS handoff
 
+## Build 11 web workflow review
+
+[Issue 29](https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues/29) builds on [build 10](https://github.com/theharithsa/SalesDrone-Mobile-iOS/commit/3b58ed30b536bc7f013a399868bfa2162c14c9b0). On 13 December 2026, salesdrone.in reported [2.17.0](https://github.com/theharithsa/SalesDrone/tree/2c631009d21c4feee81f5a8c955b5d9b42804613). The [comparison](../../docs/web-and-iphone.md) covers the signed-in workspace. Check the deployed revision before repeating this review.
+
+Build 11 adds multi-product leads, choice migrations, lead scores and layout, Book tools, quick navigation, display preferences, registered devices, formatted email, personal and team activity, research index status and spreadsheet review. The [test plan](../../docs/testing.md#build-11-workflow-checks) separates simulator fixtures from connected checks. The generated SwiftUI audit counted 184 button handlers, 94 selection bindings, 14 refresh handlers and 19 route links. No live tenant verification was performed for these changes.
+
+The parent release passed 85 selected tests using local fixtures. A separate in-memory check of equivalent request bodies covered selecting a second product, exact filters before and after a choice rename, permission and version refusals, scores, display preferences, personal activity and import errors. The simulator suites use isolated accounts. Verify actual delivery, background jobs and device performance separately before release. Keep real accounts and signing settings outside source control.
+
 ## Build 10 dashboard and cache review
 
 [Issue 27](https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues/27) builds on the [build 9 branch](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/24) at `f1b628f`. Review Today for metrics and upcoming work, Workspace for two weeks of activity and Insights for group drilldowns. The 30-second cache is per API client, holds up to 24 results with a 2 MiB encoded payload budget, and coalesces identical reads. It excludes account checks, record details and all mutations. Use the [cache and screen checks](../../docs/testing.md#build-10-cache-and-dashboard-checks) before the next device review.

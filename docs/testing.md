@@ -29,6 +29,20 @@ creation; path, collision and lock tests still run. Missing review commits produ
 a warning when Git history is available; fetch history or review and refresh the
 continuation. Source archives can validate without Git history.
 
+## Build 11 workflow checks
+
+Run the full simulator suite described below. To isolate changes against web 2.17.0, append these selectors to the Xcode test command.
+
+```sh
+-only-testing:SalesDroneTests/Web217ParityTests \
+-only-testing:SalesDroneUITests/WorkspaceParityUITests \
+-only-testing:SalesDroneUITests/LeadPhoneDirectoryUITests
+```
+
+[Contract tests](../SalesDroneTests/Web217ParityTests.swift) cover legacy and current product values, versioned edits and rename payloads, score batching, import workbooks and cursors, mail formatting, accessible text size and bounded telemetry. [Workspace UI tests](../SalesDroneUITests/WorkspaceParityUITests.swift) use a local URL protocol with synthetic roles and records. They exercise permission-filtered navigation, team drilldown, device test requests, product editing, rename progress, email replies and import error review. A simulated response proves client behavior only.
+
+After a clean build, run `python3 scripts/check-ios-interactions.py` against the generated SwiftUI report. For connected review, use an isolated QA workspace with both a restricted user and an administrator. Add a second product to a legacy lead, reload in the web workspace and filter by each product. Verify a rename on disposable active and archived leads, including progress and a stale-version refusal. Compare the same date range in Team. Verify imported comments and row errors against a fictional workbook. Confirm email delivery to a controlled mailbox, actual notification receipt on a push-capable device, and telemetry redaction independently. Never test resets or bulk writes against customer records.
+
 ## Build 10 cache and dashboard checks
 
 Run both simulator suites using the [full run command](#iphone-compatibility) below. For a focused run, add the following test selectors to the same command.

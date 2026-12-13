@@ -189,6 +189,7 @@ struct AppearanceSettings: View {
                     }
                 }.padding(.vertical, 6)
             } header: { Text("Appearance") } footer: { Text("System follows your iPhone’s appearance.") }
+            ReadingSettings(draft: $draft)
             Section("Accent colour") {
                 ForEach(AccentPalette.allCases) { accent in
                     Button {

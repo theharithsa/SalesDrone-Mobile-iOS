@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 private struct MappedImportRow: Encodable {
     let fields: [String: String]
+    let comments: [ImportColumnSetup.Comment]
     private struct Key: CodingKey {
         let stringValue: String
         var intValue: Int? { nil }
@@ -12,6 +13,7 @@ private struct MappedImportRow: Encodable {
     }
     func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: Key.self)
+        try values.encode(comments, forKey: Key(stringValue: "importComments"))
         for (name, value) in fields {
             let key = Key(stringValue: name)
             if name == "sourceRow", let index = Int(value) { try values.encode(index, forKey: key) }
@@ -24,7 +26,12 @@ struct ImportJobRecord: Decodable, Identifiable {
     let id, filename, status: String
     let total, imported, invalid: Int
     let formatVersion, version, pending, reviewOffset, offset: Int?
-    let duplicateMode: String?
+    let duplicateMode, createdByUid: String?
+
+    func canReadErrors(uid: String?, scope: String?) -> Bool {
+        guard let uid, invalid > 0, status != "DetailsDeleted" else { return false }
+        return scope == "all" || createdByUid == uid
+    }
 }
 
 struct WorkspaceImports: View {
@@ -33,6 +40,8 @@ struct WorkspaceImports: View {
     @State private var table: [[String]] = []
     @State private var mapping: [Int: String] = [:]
     @State private var header = 0
+    @State private var setup = ImportColumnSetup()
+    @State private var confirmSetup = false
     @State private var currentSheet = "CSV"
     @State private var duplicateMode = "skip"
     @State private var dateOrder = "DMY"
@@ -65,6 +74,7 @@ struct WorkspaceImports: View {
         Form {
             if session.can("imports:write") {
                 Section {
+                    ImportTemplate()
                     if !filename.isEmpty {
                         Label {
                             VStack(alignment: .leading, spacing: 4) {
@@ -97,7 +107,7 @@ struct WorkspaceImports: View {
                             Text("Ignore legacy status").tag("none")
                             ForEach(
                                 ["legacyStatus", "stage", "source", "location", "zone"]
-                                    + (rep.fieldConfig?.customFields?.filter { !$0.deleted && $0.type == "select" }.map(\.id) ?? []),
+                                    + (rep.fieldConfig?.customFields?.filter { !$0.deleted && ["select", "text"].contains($0.type) }.map(\.id) ?? []),
                                 id: \.self
                             ) { Text(columnLabel($0)).tag($0) }
                         }.withCustomInstrumentationConfig(.useControlName("Map imported status to"), .doNotReportStateVariable)
@@ -142,11 +152,15 @@ struct WorkspaceImports: View {
                             ForEach(table[header].indices, id: \.self) { index in
                                 Picker(table[header][index].isEmpty ? "Column \(index + 1)" : table[header][index], selection: Binding(
                                     get: { mapping[index] ?? "" },
-                                    set: { mapping[index] = $0; applyMapping() }
+                                    set: { mapping[index] = $0; setup.newFields[index] = nil; applyMapping() }
                                 ).trackingSelection("Map import column")) {
                                     Text("Skip").tag("")
                                     ForEach(availableColumns, id: \.self) { Text(columnLabel($0)).tag($0) }
                                 }.withCustomInstrumentationConfig(.useControlName("Map import column"), .doNotReportStateVariable)
+                                if session.mode == .live {
+                                    ImportColumnOptions(header: table[header][index], index: index, unmapped: (mapping[index] ?? "").isEmpty,
+                                                        admin: session.isAdmin, setup: $setup)
+                                }
                             }
                         }
                         if let mappingError { Text(mappingError).font(.footnote).foregroundStyle(.secondary) }
@@ -168,8 +182,17 @@ struct WorkspaceImports: View {
                         }
                         Button(busy ? "Working…" : "Validate rows") {
                             MobileTelemetry.action("Validate rows")
-                            Task { await validate() }
+                            if setup.newFields.isEmpty { Task { await validate() } }
+                            else { confirmSetup = true }
                         }.withCustomInstrumentationConfig(.useControlName("Validate rows"))
+                            .confirmationDialog("Save fields before validation?", isPresented: $confirmSetup, titleVisibility: .visible) {
+                                Button("Save fields and validate") {
+                                    MobileTelemetry.action("Confirm import field setup")
+                                    Task { await validate() }
+                                }.withCustomInstrumentationConfig(.useControlName("Confirm import field setup"), .doNotReportStateVariable)
+                            } message: {
+                                Text("Matching fields will be reused. New text fields remain in this workspace even if you cancel the import.")
+                            }
                     }
                 }
                 if demoPreview {
@@ -197,6 +220,11 @@ struct WorkspaceImports: View {
                     LabeledContent("Status", value: job.status)
                     LabeledContent("Imported", value: "\(job.imported) of \(job.total)")
                     if job.invalid > 0 { LabeledContent("Invalid rows", value: String(job.invalid)) }
+                    if session.mode == .live, job.canReadErrors(uid: session.uid, scope: session.profile?.member?.scope) {
+                        NavigationLink("Validation errors") {
+                            ImportErrors(job: job).trackDestination("View import errors")
+                        }.withCustomInstrumentationConfig(.useControlName("View import errors"), .doNotReportStateVariable)
+                    }
                     if let pending = job.pending { LabeledContent("Awaiting review", value: String(pending)) }
                     if job.formatVersion == 3 {
                         NavigationLink("Review rows") {
@@ -252,6 +280,7 @@ struct WorkspaceImports: View {
             }
             else if case .failure(let issue) = result, (issue as NSError).code != NSUserCancelledError { error = issue.localizedDescription }
         }
+        .onValueChange(of: setup) { _ in applyMapping() }
         .onValueChange(of: header) { _ in remap() }
         .onValueChange(of: duplicateMode) { _ in fileKey = UUID(); job = nil }
         .confirmationDialog("Import reviewed enquiries?", isPresented: $confirmation) {
@@ -264,21 +293,15 @@ struct WorkspaceImports: View {
             }.withCustomInstrumentationConfig(.useControlName("Cancel"))
         }
         .sheet(isPresented: $showHistory) {
-            NavigationStack {
-                List {
-                    WorkspacePages(path: "/imports", empty: "No imports yet.") { (entry: ImportJobRecord) in
-                        Button {
-                            MobileTelemetry.action("Open import history item")
-                            job = entry; filename = ""; rows = []; table = []; workbookBytes = nil; sheets = []; error = nil; showHistory = false
-                        } label: {
-                            LabeledContent(entry.filename, value: entry.status)
-                        }.withCustomInstrumentationConfig(.useControlName("Open import history item"))
-                    }
-                }.navigationTitle("Import history")
-                .toolbar { Button("Done") {
-                    MobileTelemetry.action("Done")
-                    showHistory = false
-                }.withCustomInstrumentationConfig(.useControlName("Done")) }
+            ImportHistory { entry in
+                job = entry
+                filename = ""
+                rows = []
+                table = []
+                workbookBytes = nil
+                sheets = []
+                error = nil
+                showHistory = false
             }
         }
     }
@@ -331,6 +354,7 @@ struct WorkspaceImports: View {
     }
 
     private func remap() {
+        setup = ImportColumnSetup()
         mapping = table.indices.contains(header) ? CSVInput.defaultMapping(table[header]) : [:]
         if table.indices.contains(header) {
             for (i, title) in table[header].enumerated() {
@@ -348,7 +372,8 @@ struct WorkspaceImports: View {
     private func applyMapping() {
         fileKey = UUID(); job = nil; demoPreview = false; demoImported = 0
         do {
-            rows = try CSVInput.map(table, header: header, mapping: mapping, date1904: date1904)
+            rows = try CSVInput.map(table, header: header, mapping: mapping, date1904: date1904,
+                                    included: setup.comments.union(setup.newFields.keys))
             mappingError = nil
         } catch { rows = []; mappingError = error.localizedDescription }
     }
@@ -365,14 +390,37 @@ struct WorkspaceImports: View {
                 demoPreview = true
             } else {
                 struct Request: Encodable {
-                    let filename: String; let rows: [MappedImportRow]; let sheet: String; var reviewed = true;
+                    let filename: String; let rows: [MappedImportRow]; let sheet: String; var reviewed = true
+                    let blankRows: Int
                     let duplicateMode, statusField, dateOrder: String; let statusMap: [String: String]; let sourceImportId: String?
                 }
                 guard let api = session.api else { throw WorkspaceIssue.offline }
+                let columns = Set(mapping.filter { !$0.value.isEmpty }.keys).union(setup.newFields.keys).union(setup.comments)
+                for row in table.dropFirst(header + 1) {
+                    if columns.contains(where: { row.indices.contains($0) && (row[$0].hasPrefix("[FORMULA") || row[$0].hasPrefix("[LINK")) }) {
+                        throw WorkspaceIssue.message("Replace formulas and links with literal values before importing.")
+                    }
+                }
+                var mapped = rows
+                if !setup.newFields.isEmpty {
+                    guard session.isAdmin else { throw WorkspaceIssue.offline }
+                    let current: CRMValue = try await api.request("/field-options")
+                    let resolved = try setup.resolve(current, mapping: mapping, status: statusField)
+                    mapped = try CSVInput.map(table, header: header, mapping: resolved.mapping, date1904: date1904, included: setup.comments)
+                    if let patch = resolved.patch {
+                        let _: CRMValue = try await api.request("/field-options", method: "PATCH", body: patch)
+                        await rep.refresh()
+                    }
+                }
+                let prepared = try mapped.map { fields -> MappedImportRow in
+                    guard let source = Int(fields["sourceRow"] ?? ""), table.indices.contains(source - 1) else { throw RepIssue.badPage }
+                    return MappedImportRow(fields: fields, comments: setup.notes(for: table[source - 1], headers: table[header]))
+                }
                 job = try await api.request(
                     "/imports/preview", method: "POST",
                     body: Request(
-                        filename: filename, rows: rows.map(MappedImportRow.init(fields:)), sheet: currentSheet,
+                        filename: filename, rows: prepared, sheet: currentSheet,
+                        blankRows: table.count - header - 1 - prepared.count,
                         duplicateMode: duplicateMode, statusField: statusField, dateOrder: dateOrder, statusMap: statusMap,
                         sourceImportId: sourceImportID.nonempty), idempotencyKey: fileKey)
             }
@@ -426,10 +474,16 @@ enum CSVInput {
         ][key] ?? LeadCriteria.label(key)
     }
     static let fields = [
-        "name", "company", "phone", "email", "source", "enquiryDate", "initialDiscussion", "serial", "jobTitle", "website", "location",
+        "name", "company", "phone", "countryCode", "email", "source", "enquiryDate", "initialDiscussion", "serial", "jobTitle", "website", "location",
         "zone", "legacyStatus", "stage", "comments", "followUp1", "followUp2", "followUp3", "followUp4", "leadId", "leadVersion",
     ]
     private static let names = [
+        "email (optional)": "email", "salesdrone lead id (optional)": "leadId", "country code": "countryCode",
+        "city / location": "location", "sector": "zone", "zone / sector": "zone",
+        "job title": "jobTitle", "website": "website", "sl no": "serial", "enq source": "source", "contact no.": "phone",
+        "location, city": "location", "enq date": "enquiryDate", "status": "legacyStatus",
+        "first follow-up": "followUp1", "second follow-up": "followUp2", "third follow-up": "followUp3", "fourth follow-up": "followUp4",
+        "1st follow up": "followUp1", "2nd follow up": "followUp2", "3rd follow up": "followUp3", "4th follow up": "followUp4",
         "salesdrone lead id": "leadId", "salesdrone version": "leadVersion", "sales stage": "stage", "enquiry status": "legacyStatus",
         "name": "name", "client": "name", "customer name": "name", "company": "company", "company name": "company",
         "phone": "phone", "mobile": "phone", "phone number": "phone", "email": "email", "email address": "email",
@@ -473,7 +527,7 @@ enum CSVInput {
         return result
     }
 
-    static func map(_ table: [[String]], header: Int, mapping: [Int: String], date1904: Bool) throws -> [[String: String]] {
+    static func map(_ table: [[String]], header: Int, mapping: [Int: String], date1904: Bool, included: Set<Int> = []) throws -> [[String: String]] {
         guard table.indices.contains(header) else { throw WorkspaceIssue.message("Choose a worksheet with data.") }
         let mapped = mapping.filter { !$0.value.isEmpty }
         guard mapped.values.contains("phone") || mapped.values.contains("email") || mapped.values.contains("leadId") else {
@@ -493,7 +547,9 @@ enum CSVInput {
                 }
                 row[key] = value
             }
-            guard row.values.contains(where: { !$0.isEmpty }) else { continue }
+            guard row.values.contains(where: { !$0.isEmpty }) || included.contains(where: {
+                line.indices.contains($0) && !line[$0].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }) else { continue }
             row["sourceRow"] = String(index + 1)
             result.append(row)
         }

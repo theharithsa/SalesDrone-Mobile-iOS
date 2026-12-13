@@ -8,6 +8,8 @@ The app enables usage monitoring on launch unless the user previously turned it 
 
 ## API attempts and business events
 
+Build 11 adds bounded operations for the lead directory, personal activity, validation errors, registered devices and index progress. The names are `lead.scores.list`, `activity.summary`, `import.errors.list`, `device.list`, `device.test` and `research.index.status`. Choice renames and import field setup reuse `fields.update`. Check the API response separately from any later background migration, notification receipt or email delivery. Exclude lead IDs, search parameters, file names, choice names, addresses, message text and notification tokens from action names and event attributes.
+
 The mobile event type is `salesdrone.ios.operation.response`. It records a client-observed HTTP response for selected operations, including workspace access, mutations, and dashboard or export requests. The [API telemetry implementation](../SalesDrone/Integration/MobileAPITelemetry.swift) owns the operation names, redacts HTTP URLs and uses the SDK’s W3C context. The backend owns committed outcomes. A retry can produce another response for the same logical write. Use the backend’s committed event ID to count business transactions. [Backend signal contract](https://github.com/theharithsa/SalesDrone/blob/2a2cc624a6861ff7068d78e8aab5ad9b1eb7f721/docs/observability.md)
 
 | Field | Meaning |
