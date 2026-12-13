@@ -195,7 +195,7 @@
         "python3 scripts/check-ios-interactions.py"
       ],
       "continuation": "skills/service-salesdrone-ios/continuation.md",
-      "lastReviewedRevision": "3b58ed30b536bc7f013a399868bfa2162c14c9b0"
+      "lastReviewedRevision": "fd2f2ef727ca971d62d5cdbfac62f065cf39abf3"
     }
   ]
 }
