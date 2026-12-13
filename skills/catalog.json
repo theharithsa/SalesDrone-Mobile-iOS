@@ -189,10 +189,12 @@
         "docs/observability.md"
       ],
       "testCommands": [
-        "xcodebuild -project SalesDrone.xcodeproj -scheme SalesDrone -destination 'platform=iOS Simulator,name=iPhone 17' -parallel-testing-enabled NO test"
+        "xcodebuild -project SalesDrone.xcodeproj -scheme SalesDrone -destination 'platform=iOS Simulator,name=iPhone Air' -parallel-testing-enabled NO test",
+        "xcodebuild -project SalesDrone.xcodeproj -scheme SalesDrone -destination 'platform=iOS Simulator,name=iPhone 15 Pro' -parallel-testing-enabled NO test",
+        "python3 scripts/check-ios-interactions.py"
       ],
       "continuation": "skills/service-salesdrone-ios/continuation.md",
-      "lastReviewedRevision": null
+      "lastReviewedRevision": "b4a0a1b47e20452332e09ba1e4be5fdb8097e22f"
     }
   ]
 }

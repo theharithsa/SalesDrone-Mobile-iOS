@@ -234,7 +234,9 @@ struct AccountPreferences: Codable, Equatable {
                 notice = "Your workspace access has changed. Sign in again to continue."
                 return
             }
-            let scopeChanged = current.member?.scope != profile?.member?.scope || current.capabilities != profile?.capabilities || current.member?.role != profile?.member?.role
+            let scopeChanged = current.member?.scope != profile?.member?.scope || current.capabilities != profile?.capabilities
+                || current.member?.role != profile?.member?.role || current.canExport != profile?.canExport
+                || current.member?.leadFeatureAccess?.intelligence != profile?.member?.leadFeatureAccess?.intelligence
             monitoring?.updateIdentity(uid: current.identity.uid, email: current.identity.email)
             profile = current
             if scopeChanged {

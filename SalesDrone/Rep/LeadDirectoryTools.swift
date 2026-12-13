@@ -5,6 +5,13 @@ struct LeadCondition: Codable, Equatable {
     var field = "name"
     var op = "contains"
     var value = ""
+
+    static func queryItem(_ conditions: [Self]) throws -> URLQueryItem {
+        // Keep equivalent filters identical across screen updates, including the cache key.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return .init(name: "filters", value: String(decoding: try encoder.encode(conditions), as: UTF8.self))
+    }
 }
 
 struct LeadCriteria: Equatable {
@@ -184,13 +191,15 @@ struct LeadConditionsForm: View {
 
 struct FilteredLeadsScreen: View {
     let field: String, value: String, title: String
+    @State private var revision = 0
     @EnvironmentObject private var store: RepStore
     var body: some View {
         let filter = LeadCondition(field: field, op: value.isEmpty ? "empty" : (field == "company" ? "exact" : "equals"), value: value)
         List {
             CRMCollection(
                 path: "/leads",
-                query: [.init(name: "filters", value: (try? String(decoding: JSONEncoder().encode([filter]), as: UTF8.self)) ?? "[]")],
+                query: [(try? LeadCondition.queryItem([filter])) ?? .init(name: "filters", value: "[]")],
+                revision: revision,
                 empty: "No matching leads",
                 demo: store.leads.filter { LeadCriteria(conditions: [filter]).matches($0) }.map {
                     .object(["id": .text($0.id), "name": .text($0.name), "company": .text($0.company)])
@@ -204,6 +213,11 @@ struct FilteredLeadsScreen: View {
                 }
             }
         }.navigationTitle(title)
+            .refreshable {
+                MobileTelemetry.action("Refresh grouped leads")
+                store.api?.invalidateReads()
+                revision += 1
+            }
     }
 }
 
@@ -212,11 +226,13 @@ struct CompaniesScreen: View {
     @EnvironmentObject private var session: AppSession
     @State private var search = ""
     @State private var company: String?
+    @State private var revision = 0
     var body: some View {
         let names = Set(store.leads.map(\.company).filter { !$0.isEmpty && $0.lowercased().hasPrefix(search.lowercased()) }).sorted()
         List {
             CRMCollection(
-                path: "/companies", query: search.isEmpty ? [] : [.init(name: "search", value: search)], empty: "No companies match",
+                path: "/companies", query: search.isEmpty ? [] : [.init(name: "search", value: search)],
+                revision: revision, empty: "No companies match",
                 demo: names.map { .object(["name": .text($0)]) }
             ) { row in
                 let name = row["name"].string
@@ -241,6 +257,11 @@ struct CompaniesScreen: View {
                 }
             }
         }.searchable(text: $search, prompt: "Company name").navigationTitle("Companies")
+            .refreshable {
+                MobileTelemetry.action("Refresh companies")
+                store.api?.invalidateReads()
+                revision += 1
+            }
             .sheet(isPresented: Binding(get: { company != nil }, set: { if !$0 { company = nil } })) {
                 NavigationStack { EnquiryForm(company: company ?? "") }
             }

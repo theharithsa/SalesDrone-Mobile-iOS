@@ -1,34 +1,33 @@
-import Charts
 import Dynatrace
 import SwiftUI
 
-struct DashboardSnapshot: Decodable {
-    struct Bucket: Decodable {
+struct DashboardSnapshot: Decodable, Equatable {
+    struct Bucket: Decodable, Equatable {
         let label: String
         let value: Int
     }
-    struct Day: Decodable {
+    struct Day: Decodable, Equatable {
         let date: String
         let calls, connected, newLeads: Int
     }
-    struct Facts: Decodable { let overdueTasks, dueToday, pendingTasks, calls14, connected14, knownScores, highPriorityLeads: Int }
-    struct Coverage: Decodable {
+    struct Facts: Decodable, Equatable { let overdueTasks, dueToday, pendingTasks, calls14, connected14, knownScores, highPriorityLeads: Int }
+    struct Coverage: Decodable, Equatable {
         let totalLeads: Int
         let leadsTruncated, callsTruncated, tasksTruncated: Bool
     }
-    struct Field: Decodable { let field, label: String }
-    struct Group: Decodable {
+    struct Field: Decodable, Equatable { let field, label: String }
+    struct Group: Decodable, Equatable {
         let key, label: String
         let value: Int
         let empty, aggregate, filterable: Bool?
     }
-    struct Breakdown: Decodable {
+    struct Breakdown: Decodable, Equatable {
         let requested, label: String
         let field: String?
         let availableFields: [Field]
         let groups: [Group]
     }
-    struct Priority: Decodable {
+    struct Priority: Decodable, Equatable {
         let leadId, name: String
         let score: Int
     }
@@ -93,10 +92,13 @@ struct DashboardSnapshot: Decodable {
 }
 
 struct WorkspaceDashboard: View {
-    let overview: Bool
+    enum Screen { case today, workspace, insights }
+    private let screen: Screen
+
+    init(_ screen: Screen) { self.screen = screen }
+
     @EnvironmentObject private var rep: RepStore
     @EnvironmentObject private var session: AppSession
-    @EnvironmentObject private var nav: AppNavigation
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var demoGrouping = "auto"
     @State private var error: String?
@@ -106,48 +108,15 @@ struct WorkspaceDashboard: View {
     }
 
     var body: some View {
+        let snapshot = self.snapshot
         VStack(alignment: .leading, spacing: 16) {
             if let snapshot {
-                if overview {
-                    Text("Workspace overview").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                }
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: typeSize.isAccessibilitySize ? 1 : 2),
-                    spacing: 12
-                ) {
-                    metric("Active leads", value: snapshot.coverage.totalLeads, foot: "In your scope")
-                    metric("New leads", value: snapshot.trend.map(\.newLeads).reduce(0, +), foot: "Last 14 days")
-                    metric("Calls logged", value: snapshot.facts.calls14, foot: "Last 14 days")
-                    metric(
-                        "Connected", value: snapshot.facts.connected14,
-                        foot: snapshot.facts.calls14 > 0
-                            ? "\(Int((Double(snapshot.facts.connected14) / Double(snapshot.facts.calls14) * 100).rounded()))% of calls"
-                            : "Of those calls")
-                    metric("Open tasks", value: snapshot.facts.pendingTasks, foot: "In your scope")
-                    metric("Overdue", value: snapshot.facts.overdueTasks, foot: "Open tasks past due")
-                }
-                if !snapshot.trend.isEmpty {
-                    Text("Activity · last 14 days").font(.headline).accessibilityAddTraits(.isHeader)
-                    Chart(snapshot.trend, id: \.date) { day in
-                        if snapshot.trend.count == 1 {
-                            PointMark(x: .value("Date", day.date), y: .value("Count", day.calls))
-                                .foregroundStyle(by: .value("Series", "Calls"))
-                            PointMark(x: .value("Date", day.date), y: .value("Count", day.newLeads))
-                                .foregroundStyle(by: .value("Series", "New leads"))
-                        }
-                        LineMark(x: .value("Date", day.date), y: .value("Count", day.calls))
-                            .foregroundStyle(by: .value("Series", "Calls"))
-                        LineMark(x: .value("Date", day.date), y: .value("Count", day.newLeads))
-                            .foregroundStyle(by: .value("Series", "New leads"))
-                    }
-                    .chartForegroundStyleScale(["Calls": Color.accentColor, "New leads": Color.secondary])
-                    .chartXAxis(.hidden)
-                    .frame(height: 115)
-                }
-                if overview {
-                    NavigationLink("View workspace insights", value: AppRoute.insights)
-                        .accessibilityIdentifier("dashboard.details")
-                } else {
+                switch screen {
+                case .today:
+                    today(snapshot)
+                case .workspace:
+                    WorkspaceTrend(days: snapshot.trend)
+                case .insights:
                     breakdown(snapshot)
                     bars("Pipeline", snapshot.stages)
                     bars("Task workload", snapshot.workload)
@@ -164,9 +133,8 @@ struct WorkspaceDashboard: View {
                         }
                     }
                 }
-                if snapshot.coverage.leadsTruncated || snapshot.coverage.callsTruncated || snapshot.coverage.tasksTruncated {
-                    Text("Breakdowns cover the records scanned. Active leads shows the total in your scope.").font(.footnote)
-                        .foregroundStyle(.secondary)
+                if let notice = coverageNotice(snapshot.coverage) {
+                    Text(notice).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             if let message = error ?? rep.dashboardError {
@@ -181,7 +149,60 @@ struct WorkspaceDashboard: View {
             } else if snapshot == nil {
                 ProgressView("Loading workspace metrics")
             }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .task { await rep.revisitDashboard() }
+    }
+
+    private func coverageNotice(_ coverage: DashboardSnapshot.Coverage) -> String? {
+        guard coverage.leadsTruncated || coverage.callsTruncated || coverage.tasksTruncated else { return nil }
+        switch screen {
+        case .today: return "The active lead count covers your full scope. Other counts may be partial."
+        case .workspace:
+            return coverage.leadsTruncated || coverage.callsTruncated ? "Activity includes only the records scanned." : nil
+        case .insights: return "Breakdowns include only the records scanned."
+        }
+    }
+
+    @ViewBuilder private func today(_ snapshot: DashboardSnapshot) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                overviewTitle.fixedSize()
+                Spacer()
+                insightsLink.fixedSize()
+            }
+            VStack(alignment: .leading) {
+                overviewTitle
+                insightsLink
+            }
+        }
+        LazyVGrid(
+            columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: typeSize.isAccessibilitySize ? 1 : 2),
+            spacing: 12
+        ) {
+            metric("Active leads", value: snapshot.coverage.totalLeads, foot: "In your scope")
+            metric("New leads", value: snapshot.trend.map(\.newLeads).reduce(0, +), foot: "Last 14 days")
+            metric("Calls logged", value: snapshot.facts.calls14, foot: "Last 14 days")
+            metric(
+                "Connected", value: snapshot.facts.connected14,
+                foot: snapshot.facts.calls14 > 0
+                    ? "\(Int((Double(snapshot.facts.connected14) / Double(snapshot.facts.calls14) * 100).rounded()))% of calls"
+                    : "Of those calls")
+            metric("Open tasks", value: snapshot.facts.pendingTasks, foot: "\(snapshot.facts.dueToday.formatted()) due today")
+            metric("Overdue", value: snapshot.facts.overdueTasks, foot: "Open tasks past due")
+        }
+    }
+
+    private var overviewTitle: some View {
+        Text("Workspace overview").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+    }
+
+    private var insightsLink: some View {
+        NavigationLink("Insights", value: AppRoute.insights)
+            .font(.subheadline.weight(.medium))
+            .frame(minHeight: 44)
+            .accessibilityLabel("View workspace insights")
+            .accessibilityIdentifier("dashboard.details")
     }
 
     private func metric(_ title: String, value: Int, foot: String) -> some View {

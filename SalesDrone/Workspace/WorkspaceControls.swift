@@ -137,9 +137,17 @@ private struct CRMCollectionPage<Row: View>: View {
             var params = query
             if allowLimit { params.append(.init(name: "limit", value: "50")) }
             if let after { params.append(.init(name: "cursor", value: after)) }
-            let page: RepPage<CRMValue> = try await api.request(path, query: params)
+            let page: RepPage<CRMValue>
+            if let route = RecentReads.Route(rawValue: path), route == .leads || route == .companies {
+                page = try await api.recent(route, query: params)
+            } else {
+                page = try await api.request(path, query: params)
+            }
             try Task.checkCancellation()
-            if let next = page.nextCursor, !seen.insert(next).inserted { throw RepIssue.badPage }
+            if let next = page.nextCursor, !seen.insert(next).inserted {
+                api.invalidateReads()
+                throw RepIssue.badPage
+            }
             var known = Set(items.map { $0["id"].string }.filter { !$0.isEmpty })
             items += page.items.filter { $0["id"].string.isEmpty || known.insert($0["id"].string).inserted }
             cursor = page.nextCursor

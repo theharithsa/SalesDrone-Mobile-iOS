@@ -83,6 +83,46 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Lead"].waitForExistence(timeout: 5))
     }
 
+    func testTodayMetricsAndWorkspaceComparisonsHaveDistinctContent() {
+        let overview = app.staticTexts["Workspace overview"]
+        XCTAssertTrue(overview.waitForExistence(timeout: 10))
+        let activity = app.staticTexts["Activity"]
+        XCTAssertFalse(activity.exists)
+        for label in ["Active leads", "New leads", "Calls logged", "Connected", "Open tasks", "Overdue"] {
+            XCTAssertTrue(app.descendants(matching: .any)["dashboard.metric." + label].firstMatch.exists, label)
+        }
+
+        app.revealTab("Workspace").tap()
+        XCTAssertTrue(activity.waitForExistence(timeout: 5))
+        XCTAssertFalse(overview.exists)
+        XCTAssertFalse(app.descendants(matching: .any)["dashboard.metric.Active leads"].firstMatch.exists)
+        let previous = app.descendants(matching: .any)["workspace.total.previous"].firstMatch
+        let recent = app.descendants(matching: .any)["workspace.total.recent"].firstMatch
+        XCTAssertEqual(previous.value as? String, "5")
+        XCTAssertEqual(recent.value as? String, "7")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Workspace activity"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.segmentedControls.buttons["Connected"].tap()
+        XCTAssertEqual(previous.value as? String, "2")
+        XCTAssertEqual(recent.value as? String, "4")
+        app.segmentedControls.buttons["New leads"].tap()
+        XCTAssertEqual(previous.value as? String, "5")
+        XCTAssertEqual(recent.value as? String, "3")
+
+        let insights = app.buttons["Workspace insights"]
+        app.scrollTo(insights)
+        insights.tap()
+        XCTAssertTrue(app.staticTexts["Lead breakdown"].waitForExistence(timeout: 5))
+        XCTAssertFalse(activity.exists)
+        XCTAssertFalse(overview.exists)
+        app.revealTab("Today").tap()
+        XCTAssertTrue(overview.waitForExistence(timeout: 5))
+        app.buttons["dashboard.details"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Lead breakdown"].waitForExistence(timeout: 5))
+    }
+
     func testMemberCanSaveEmailPreferences() {
         XCTAssertTrue(app.staticTexts["Workspace overview"].waitForExistence(timeout: 10))
         app.buttons["Account settings"].tap()

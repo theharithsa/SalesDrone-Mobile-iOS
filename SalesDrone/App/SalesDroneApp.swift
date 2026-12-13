@@ -45,7 +45,11 @@ struct SalesDroneApp: App {
                 }
                 .onValueChange(of: session.uid) { _ in push.connect(session) }
                 .onOpenURL { _ = session.auth.handle($0) }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    session.api?.invalidateReads()
+                }
                 .onValueChange(of: phase) { phase in
+                    if phase == .background { session.api?.invalidateReads() }
                     if phase == .active {
                         MobileTelemetry.shared.activate()
                         Task { await session.renewMembership(rep: rep) }

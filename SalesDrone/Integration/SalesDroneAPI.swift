@@ -92,6 +92,28 @@ final class SalesDroneAPI {
         let error: Failure
     }
 
+    @MainActor private lazy var reads = RecentReads()
+
+    @MainActor func invalidateReads() { reads.clear() }
+
+    @MainActor func recent<T: Decodable & Sendable>(_ route: RecentReads.Route, query: [URLQueryItem] = []) async throws -> T {
+        try checkReadSession()
+        let result: T = try await reads.read(route, query: query) { [self] in
+            let data = try await send(route.rawValue, method: "GET", query: query, bytes: nil, key: nil)
+            return (try await decode(data), data.count)
+        }
+        try checkReadSession()
+        return result
+    }
+
+    @MainActor private func checkReadSession() throws {
+        do { try validateSession() }
+        catch {
+            invalidateReads()
+            throw error
+        }
+    }
+
     private let baseURL: URL
     private let session: URLSession
     private let telemetry: MobileAPITelemetry
@@ -136,6 +158,10 @@ final class SalesDroneAPI {
         encoder.dateEncodingStrategy = .iso8601
         let bytes = try body.map { try encoder.encode($0) }
         let result = try await send(path, method: method, query: query, bytes: bytes, key: idempotencyKey)
+        return try await decode(result)
+    }
+
+    private func decode<T: Decodable>(_ result: Data) async throws -> T {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in
             let container = try decoder.singleValueContainer()
@@ -210,8 +236,18 @@ final class SalesDroneAPI {
         if let key { request.setValue(key.uuidString, forHTTPHeaderField: "Idempotency-Key") }
 
         let operation = MobileAPITelemetry.operation(method: method, path: path)
+        let writesRecords = method != "GET" && path != "/devices" && !path.hasPrefix("/devices/")
+        return try await execute(request, operation: operation, writesRecords: writesRecords)
+    }
+
+    @MainActor private func execute(_ request: URLRequest, operation: String?, writesRecords: Bool) async throws -> Data {
+        // Even a lost write response can mean the server committed. Never reuse a pre-write page afterwards.
+        defer { if writesRecords { invalidateReads() } }
         do {
             return try await perform(request, operation: operation)
+        } catch let error as APIError where [401, 403].contains(error.status) {
+            invalidateReads()
+            throw error
         } catch let error as URLError where error.code == .cancelled {
             // URLSession can cancel a request even when the awaiting Swift task is still active.
             throw CancellationError()
