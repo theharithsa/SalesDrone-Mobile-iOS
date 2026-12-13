@@ -168,7 +168,7 @@ private struct TodayScreen: View {
             VStack(alignment:.leading,spacing:0) {
                 Text(Date.now,format:.dateTime.weekday(.wide).day().month(.wide))
                     .font(.subheadline).foregroundStyle(.secondary).padding(.bottom,16)
-                WorkspaceDashboard(overview: true).padding(.bottom, 24)
+                WorkspaceDashboard(.today).padding(.bottom, 24)
                 if let (task,lead) = nextCall {
                     Button {
                         MobileTelemetry.action("Open next call")
@@ -217,10 +217,6 @@ private struct TodayScreen: View {
                     } label: { LeadRow(lead:lead).contentShape(Rectangle()) }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open recent lead"))
                     Divider()
                 }
-                Button("Workspace insights") {
-                    MobileTelemetry.action("Workspace insights")
-                    nav.push(.insights)
-                }.padding(.vertical,15).withCustomInstrumentationConfig(.useControlName("Workspace insights"))
             }.padding(.horizontal,20).padding(.bottom,16)
         }
         .navigationTitle("Today")
@@ -490,7 +486,7 @@ private struct SearchScreen: View {
             self.cursor = page.nextCursor
             queried = text
         } catch {
-            if !Task.isCancelled && query == text { self.error = error.localizedDescription }
+            if !Task.isCancelled && !(error is CancellationError) && query == text { self.error = error.localizedDescription }
         }
     }
 }

@@ -9,7 +9,7 @@ struct WorkspaceHome: View {
         List {
             if session.can("leads:read") {
                 Section {
-                    WorkspaceDashboard(overview: true).padding(.vertical, 8)
+                    WorkspaceDashboard(.workspace).padding(.vertical, 8)
                 }
             }
             HStack(spacing: 14) {
@@ -43,6 +43,10 @@ struct WorkspaceHome: View {
                 NavigationLink(value: AppRoute.settings) { Label("Account settings", systemImage: "person.crop.circle") }
             }
         }.listStyle(.plain).headerProminence(.increased).navigationTitle("Workspace")
+            .refreshable {
+                MobileTelemetry.action("Refresh workspace")
+                await rep.refreshFromPull()
+            }
     }
 
     @ViewBuilder private func link(_ title: String, _ symbol: String, _ route: AppRoute) -> some View {

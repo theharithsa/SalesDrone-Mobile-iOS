@@ -1,5 +1,11 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 10) — Simulator candidate
+
+- Today keeps the six metrics above your next call, agenda and recent leads. Open tasks shows how many are due today.
+- In Workspace, switch between calls, connected calls and new leads to compare the last seven days with the previous seven. Insights opens directly on lead groups and drilldowns.
+- Repeat searches, filters, company lists and dashboard visits can reuse results for 30 seconds. Pull down for a fresh read. The cache stays in memory and clears when you leave the app, sign out or change records.
+
 ## 1.0 (build 9) — Simulator candidate
 
 - Today opens with six workspace metrics and a 14-day activity chart. Workspace insights adds selectable lead breakdowns, team workload, call outcomes, qualification and links to the underlying records.

@@ -13,7 +13,7 @@ struct WorkspaceInsights: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                WorkspaceDashboard(overview: false)
+                WorkspaceDashboard(.insights)
                 if rep.isDemo || rep.dashboard?.intelligenceEnabled == true {
                     if let brief { Text(brief) }
                     ForEach(insights, id: \.self) { insight in

@@ -53,6 +53,7 @@ final class RepStore: ObservableObject {
         pullRefreshTask = nil
         completionKeys.removeAll()
         isDemo = false
+        api?.invalidateReads()
         api = nil
         records = .init()
         fields = [:]
@@ -157,6 +158,7 @@ final class RepStore: ObservableObject {
     func refresh() async {
         guard let api, !Task.isCancelled else { return }
         let token = generation
+        api.invalidateReads()
         let requestID = UUID()
         refreshID = requestID
         loading = true
@@ -199,8 +201,24 @@ final class RepStore: ObservableObject {
         }
     }
 
+    /// Revisiting a dashboard never reloads the task list, field options or lead directory.
+    func revisitDashboard() async {
+        guard let api, !loading, dashboard != nil else { return }
+        let id = refreshID
+        do {
+            let snapshot: DashboardSnapshot = try await api.recent(.dashboard)
+            guard id == refreshID else { return }
+            if dashboard != snapshot { dashboard = snapshot }
+            if dashboardError != nil { dashboardError = nil }
+        } catch {
+            guard id == refreshID, !(error is CancellationError) else { return }
+            if let denied = error as? APIError, [401, 403].contains(denied.status) { dashboard = nil }
+            dashboardError = "Workspace metrics couldn’t be refreshed."
+        }
+    }
+
     private func fetchDashboard(_ api: SalesDroneAPI) async -> Result<DashboardSnapshot, Error> {
-        do { return .success(try await api.request("/dashboard")) } catch { return .failure(error) }
+        do { return .success(try await api.recent(.dashboard)) } catch { return .failure(error) }
     }
 
     func loadMoreLeads() async throws {
@@ -242,8 +260,7 @@ final class RepStore: ObservableObject {
             // Its column predicate supports self-assignment for members of every role.
             let columns =
                 criteria.conditions + (assignedTo.map { [LeadCondition(field: "assignedToUid", op: "equals", value: $0)] } ?? [])
-            let encoded = try JSONEncoder().encode(columns)
-            params.append(.init(name: "filters", value: String(decoding: encoded, as: UTF8.self)))
+            params.append(try LeadCondition.queryItem(columns))
         }
 
         // The API can reach its scan limit before a match. Leave a continuation for
@@ -254,9 +271,12 @@ final class RepStore: ObservableObject {
         for _ in 0..<10 {
             var pageQuery = params
             if let nextCursor { pageQuery.append(.init(name: "cursor", value: nextCursor)) }
-            let page: RepPage<RepLead> = try await api.request("/leads", query: pageQuery)
+            let page: RepPage<RepLead> = try await api.recent(.leads, query: pageQuery)
             try active(token)
-            if let after = page.nextCursor, !seen.insert(after).inserted { throw RepIssue.badPage }
+            if let after = page.nextCursor, !seen.insert(after).inserted {
+                api.invalidateReads()
+                throw RepIssue.badPage
+            }
             // Firebase UIDs are case-sensitive. The general-purpose column filter is not.
             let matches = assignedTo.map { uid in page.items.filter { $0.assignedToUid == uid } } ?? page.items
             if !matches.isEmpty || page.nextCursor == nil {

@@ -29,6 +29,18 @@ creation; path, collision and lock tests still run. Missing review commits produ
 a warning when Git history is available; fetch history or review and refresh the
 continuation. Source archives can validate without Git history.
 
+## Build 10 cache and dashboard checks
+
+Run both simulator suites using the [full run command](#iphone-compatibility) below. For a focused run, add the following test selectors to the same command.
+
+```sh
+-only-testing:SalesDroneTests/RecentReadsTests \
+-only-testing:SalesDroneTests/RepRefreshTests \
+-only-testing:SalesDroneUITests/WorkspaceParityUITests
+```
+
+[Cache tests](../SalesDroneTests/RecentReadsTests.swift) count requests against an isolated transport and advance a monotonic clock to check expiry. They cover separate clients, query variants, invalidation, cancellation, malformed responses, concurrent requests and memory limits. [Screen tests](../SalesDroneUITests/WorkspaceParityUITests.swift) attach Today and Workspace screenshots with fictional records. Inspect the six Today metrics, compare the two weekly totals for each series and open Insights from both tabs. Confirm a partial date range has a single total. Run `python3 scripts/check-ios-interactions.py` after building the scheme.
+
 ## Build 9 workspace checks
 
 Use the SalesDrone scheme, the iPhone Air on iOS 27.2 and the iPhone 15 Pro on iOS 17.5. The workspace UI tests inject a simulator-only account and HTTP transport. Its dashboard reports 1,300 leads while its directory serves a single synthetic record. The Today assertion catches use of a directory page as a workspace total. The tests also open a company’s lead, read and reply to a pilot email, persist email preferences, and exercise a viewer's permissions. The isolated transport serves only its own fixture host. [Simulator scenarios](../SalesDroneUITests/WorkspaceParityUITests.swift) · [Unit tests](../SalesDroneTests/WorkspaceParityTests.swift)

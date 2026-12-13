@@ -16,4 +16,8 @@ Use the [build plan](../../IOS-PLAN.md) for the proposed screens and pilot scope
 - For a new control, find its action owner, check automatic coverage, and give any uncovered app handler a stable, content-free name. For a new API operation, review the [business event and trace contract](../../docs/observability.md). Test identity restoration, logout and opt-out when changing the Firebase or SDK lifecycle. [Frontend verification](../../.agents/skills/dt-obs-frontends/SKILL.md)
 
 
-For build 9, take dashboard totals and coverage flags from the authenticated `/dashboard` response. Preserve field order, record versions, pagination, role gates and retry keys when changing a native form. Simulator fixture accounts run only in Debug on a simulator with an isolated test suite. For the next physical review, use the [current handoff](continuation.md) and [web and iPhone guide](../../docs/web-and-iphone.md).
+Use the authenticated `/dashboard` totals and coverage flags. Today owns the six metrics and daily work. Workspace compares consecutive weeks of activity. Insights owns breakdowns and drilldowns. Preserve partial results without inferring missing days.
+
+Only [RecentReads](../../SalesDrone/Integration/RecentReads.swift) routes may reuse decoded responses. Keep the cache in memory on one validated API client, key on the complete query and type, and invalidate on forced refresh, session or access changes and writes. Leave identity, contact checks, record details and mutations live. Test overlapping reads and stale-response handling with [RecentReadsTests](../../SalesDroneTests/RecentReadsTests.swift).
+
+Preserve field order, record versions, pagination, role gates and retry keys when changing a native form. Simulator fixture accounts run only in Debug on a simulator with an isolated test suite. For the next physical review, use the [current handoff](continuation.md) and [web and iPhone guide](../../docs/web-and-iphone.md).

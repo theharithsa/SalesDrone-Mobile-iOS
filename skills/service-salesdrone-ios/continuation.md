@@ -1,5 +1,9 @@
 # SalesDrone iOS handoff
 
+## Build 10 dashboard and cache review
+
+[Issue 27](https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues/27) builds on the [build 9 branch](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/24) at `f1b628f`. Review Today for metrics and upcoming work, Workspace for two weeks of activity and Insights for group drilldowns. The 30-second cache is per API client, holds up to 24 results with a 2 MiB encoded payload budget, and coalesces identical reads. It excludes account checks, record details and all mutations. Use the [cache and screen checks](../../docs/testing.md#build-10-cache-and-dashboard-checks) before the next device review.
+
 ## Build 9 workspace review
 
 The simulator candidate opens on the authorized server dashboard. Tasks, callbacks and recent enquiries follow the metrics. Company drilldowns, compound lead filters, batch preview, lead history, tasks, pilot email, spreadsheet review and the admin screens use SwiftUI and the existing v1 endpoints. Keep synthetic accounts confined to the Debug simulator transport. The same build can reach the production API only when separately configured and signed.
