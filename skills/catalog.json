@@ -186,7 +186,8 @@
       "status": "active",
       "dependsOn": [],
       "contracts": [
-        "docs/observability.md"
+        "docs/observability.md",
+        "docs/web-and-iphone.md"
       ],
       "testCommands": [
         "xcodebuild -project SalesDrone.xcodeproj -scheme SalesDrone -destination 'platform=iOS Simulator,name=iPhone Air' -parallel-testing-enabled NO test",
@@ -194,7 +195,7 @@
         "python3 scripts/check-ios-interactions.py"
       ],
       "continuation": "skills/service-salesdrone-ios/continuation.md",
-      "lastReviewedRevision": "b4a0a1b47e20452332e09ba1e4be5fdb8097e22f"
+      "lastReviewedRevision": "fd2f2ef727ca971d62d5cdbfac62f065cf39abf3"
     }
   ]
 }

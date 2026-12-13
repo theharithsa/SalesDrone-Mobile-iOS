@@ -23,7 +23,7 @@ Replace arguments with the actual architecture. The command creates a planned se
 
 ## SalesDrone for iPhone
 
-The [iOS service skill](service-salesdrone-ios/SKILL.md) covers the Xcode target, Firebase session, in-memory read cache, dashboard screens and API client. Use [iOS HIG Design](../.agents/skills/ios-hig-design/SKILL.md) for native screens. For telemetry changes, start with the [SalesDrone signal contract](../docs/observability.md).
+The [iOS service skill](service-salesdrone-ios/SKILL.md) covers the Xcode target, Firebase session, in-memory read cache, dashboards, web workflow comparison, permission-gated navigation, Email Beta, import review and API client. Use [iOS HIG Design](../.agents/skills/ios-hig-design/SKILL.md) for native screens. For telemetry changes, start with the [SalesDrone signal contract](../docs/observability.md).
 
 | Task | Local skill |
 | --- | --- |

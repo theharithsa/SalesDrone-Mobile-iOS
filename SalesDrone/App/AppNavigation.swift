@@ -35,6 +35,7 @@ enum AppTab: CaseIterable, Hashable {
 enum AppRoute: Hashable {
     case task(String), lead(String), book, files(String), journey(String), unavailable
     case companies, filteredLeads(field: String, value: String, title: String)
+    case people, email
     case settings, appearance, followUpPreferences, about
     case insights, assistant, hygiene, team, imports, report, archives, admin
 
@@ -49,6 +50,8 @@ enum AppRoute: Hashable {
         case .files: "Open lead files"
         case .journey: "Open lead journey"
         case .unavailable: "Open unavailable lead"
+        case .people: "Open people and permissions"
+        case .email: "Open Email Beta"
         case .settings: "Open account settings"
         case .appearance: "Open appearance settings"
         case .followUpPreferences: "Open follow-up preferences"
@@ -75,6 +78,7 @@ enum AppSheet: Identifiable, Hashable {
     @Published var paths: [AppTab: [AppRoute]] = [:]
     @Published var sheet: AppSheet?
     @Published var query = ""
+    @Published var showingNavigation = false
 
     func select(_ destination: AppTab) { tab = destination }
     func push(_ route: AppRoute) { paths[tab, default: []].append(route) }

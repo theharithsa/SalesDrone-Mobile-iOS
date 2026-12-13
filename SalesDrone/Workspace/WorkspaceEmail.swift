@@ -33,6 +33,10 @@ struct EmailInbox: View {
                 }
             }
         }.navigationTitle("Email")
+            .refreshable {
+                MobileTelemetry.action("Refresh email inbox")
+                revision += 1
+            }
             .toolbar {
                 if session.profile?.emailBeta == true && session.can("leads:edit") {
                     Button {
@@ -73,11 +77,7 @@ private struct EmailConversation: View {
                     WorkspaceDirectoryLink(route: .lead(data["lead"]["id"].string)) { Text(data["lead"]["name"].string) }
                 }
                 ForEach(messages, id: \.self) { message in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(message["direction"].string == "inbound" ? "Received" : "Sent").font(.caption)
-                        Text(verbatim: message["body"].string).textSelection(.enabled)
-                        Text(message["state"].string).foregroundStyle(.secondary)
-                    }
+                    MailMessageRow(message: message)
                 }
                 if let cursor {
                     Button("Older messages") {
@@ -230,7 +230,7 @@ private struct EmailComposer: View {
     @State private var name = ""
     @State private var search = ""
     @State private var subject = ""
-    @State private var message = ""
+    @StateObject private var message = EmailDraft()
     var body: some View {
         Form {
             if reply == nil {
@@ -254,16 +254,13 @@ private struct EmailComposer: View {
                 }
                 TextField("Subject", text: $subject).trackInputFocus("Focus email input")
             }
-            TextField("Message", text: $message, axis: .vertical).trackInputFocus("Focus email input").lineLimit(4...15)
-                .trackInputFocus("Focus email message")
+            EmailDraftEditor(draft: message)
             let path = reply.map { "/email/threads/" + $0["id"].string + "/replies" } ?? "/email/threads"
-            let payload: CRMValue =
-                reply.map { .object(["expectedVersion": $0["version"], "body": .text(message)]) }
-                ?? .object(["leadId": .text(leadID ?? selected), "subject": .text(subject), "body": .text(message)])
+            let payload = message.payload(lead: leadID ?? selected, subject: subject, reply: reply)
             CRMAction("Send email", path: path, payload: payload, confirms: true) { _ in done() }
                 .disabled(
-                    message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || message.count > 16000
-                        || (reply == nil && ((leadID ?? selected).isEmpty || subject.isEmpty || subject.count > 180)))
+                    !message.canSend || (reply == nil && ((leadID ?? selected).isEmpty ||
+                        subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || subject.utf16.count > 180)))
         }.navigationTitle(reply == nil ? "New email" : "Reply")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -20,4 +20,8 @@ Use the authenticated `/dashboard` totals and coverage flags. Today owns the six
 
 Only [RecentReads](../../SalesDrone/Integration/RecentReads.swift) routes may reuse decoded responses. Keep the cache in memory on one validated API client, key on the complete query and type, and invalidate on forced refresh, session or access changes and writes. Leave identity, contact checks, record details and mutations live. Test overlapping reads and stale-response handling with [RecentReadsTests](../../SalesDroneTests/RecentReadsTests.swift).
 
+When the web workspace changes, compare the [deployed revision](https://salesdrone.in/version.json) with the iPhone entry points, server permissions and payloads. Keep Quick navigation and Workspace on the same role checks. Update the [workflow comparison](../../docs/web-and-iphone.md) and [contract checks](../../SalesDroneTests/Web217ParityTests.swift) together.
+
+Read both legacy single products and multiple choices. Preserve retired choices until explicitly removed. Batch score requests in groups of at most 100. A saved-choice rename or import that creates fields can change other records or settings, so preserve the confirmation, revision check and progress UI. Use disposable records for tests. Keep the native email reader free of remote requests and prefer plain text when parsing fails.
+
 Preserve field order, record versions, pagination, role gates and retry keys when changing a native form. Simulator fixture accounts run only in Debug on a simulator with an isolated test suite. For the next physical review, use the [current handoff](continuation.md) and [web and iPhone guide](../../docs/web-and-iphone.md).

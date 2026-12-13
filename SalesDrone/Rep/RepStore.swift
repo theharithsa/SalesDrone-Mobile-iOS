@@ -480,12 +480,13 @@ final class RepStore: ObservableObject {
                 let customFields: [String:RepFieldValue]
                 let assignedToUid: String?
                 let allowDuplicate: Bool
-                let location, zone: String
+                let location, zone, stage, legacyStatus: String
             }
             let values = Payload(name:draft.name,company:draft.company,phone:draft.phone,email:draft.email,
                                  source:draft.source,enquiryDate:date.string(from:draft.enquiryDate),
                 initialDiscussion: draft.notes, countryCode: draft.countryCode, customFields: draft.customFields,
-                assignedToUid: draft.assignedToUid, allowDuplicate: draft.allowDuplicate, location: draft.location, zone: draft.zone)
+                assignedToUid: draft.assignedToUid, allowDuplicate: draft.allowDuplicate, location: draft.location, zone: draft.zone,
+                stage: draft.stage, legacyStatus: draft.legacyStatus)
             let newLead: RepLead = try await api.request("/leads",method:"POST",body:values,idempotencyKey:uuid)
             try active(token)
             records.leads.removeAll { $0.id == newLead.id }
@@ -502,10 +503,10 @@ final class RepStore: ObservableObject {
             throw APIError(status: 409, code: "DUPLICATE_ARCHIVED", message: "An archived enquiry uses this contact. Review Archives to restore it.")
         }
         var next = records
-        let newLead = RepLead(id: UUID().uuidString, name: draft.name, company: draft.company, phone: draft.phone,
+        let newLead = RepLead(id: UUID().uuidString, name: draft.name, company: draft.company, stage: draft.stage, phone: draft.phone,
                               countryCode: draft.countryCode, email: draft.email, source: draft.source,
             assignedToUid: draft.assignedToUid ?? "demo", createdAt: .now, customFields: draft.customFields, location: draft.location,
-            zone: draft.zone)
+            zone: draft.zone, legacyStatus: draft.legacyStatus)
         next.leads.insert(newLead, at:0)
         if !draft.notes.isEmpty {
             next.activities.insert(.init(id:UUID().uuidString, leadId:newLead.id, type:"note",notes:draft.notes,createdAt:.now,actorUid:"demo"),at:0)
@@ -524,9 +525,9 @@ final class RepStore: ObservableObject {
         ].filter { lead($0.id) == nil }
     }
 
-    func editLead(_ original: RepLead, to edited: RepLead) async throws {
+    func editLead(_ original: RepLead, to edited: RepLead, comment: String = "") async throws {
         guard let local = lead(original.id), original.id == edited.id, !local.archived else { throw RepIssue.unavailable }
-        let patch = RepLeadPatch(original: original, edited: edited)
+        let patch = RepLeadPatch(original: original, edited: edited, comment: comment)
         guard patch.hasChanges else { return }
         let updated = patch.applying(to: local)
         if !updated.needsReview && updated.phone.isEmpty && updated.email.isEmpty {
@@ -552,7 +553,8 @@ final class RepStore: ObservableObject {
                 // Check the intended fields before treating that version conflict as a successful save.
                 guard (error as? APIError)?.code == "STALE_VERSION",
                       let current: RepLead = try? await api.request(path),
-                      !current.archived, current.version > original.version, patch.applying(to: current) == current else { throw error }
+                      !current.archived, current.version > original.version,
+                      patch.comments == nil || current.latestComment == patch.comments, patch.applying(to: current) == current else { throw error }
                 saved = current
             }
             try active(token)
@@ -562,7 +564,7 @@ final class RepStore: ObservableObject {
         }
         guard isDemo else { throw RepIssue.signedOut }
         guard local.version == original.version else {
-            if updated == local { return }
+            if updated == local && patch.comments == nil { return }
             throw RepIssue.conflict
         }
         let phone = updated.phone.filter(\.isNumber)
@@ -577,6 +579,11 @@ final class RepStore: ObservableObject {
         guard let index = next.leads.firstIndex(where: { $0.id == original.id }) else { throw RepIssue.unavailable }
         next.leads[index] = updated
         next.leads[index].version += 1
+        if let notes = patch.comments {
+            next.leads[index].latestComment = notes
+            next.activities.insert(.init(id: UUID().uuidString, leadId: original.id, type: "note",
+                                         notes: notes, createdAt: .now, actorUid: "demo"), at: 0)
+        }
         if let stage = patch.stage { next.recordStage(id: original.id, from: local.stage, to: stage) }
         next.activities.insert(.init(id: UUID().uuidString, leadId: original.id, type: "change",
                                      notes: patch.stage.map { "Stage changed to " + $0 } ?? "Lead details updated",

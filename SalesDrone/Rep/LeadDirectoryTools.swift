@@ -58,7 +58,7 @@ struct LeadCriteria: Equatable {
             value.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         }
         if !term.isEmpty
-            && !(searchField == "all" ? ["name", "company", "email", "phone", "location", "zone"] : [searchField]).flatMap({
+            && !(searchField == "all" ? ["name", "company", "email", "phone", "location", "zone", "source", "latestComment", "comments", "initialDiscussion"] + Array(record.customFields.keys) : [searchField]).flatMap({
                 Self.values(record, $0)
             }).contains(where: { norm($0).contains(norm(term)) })
         {
@@ -166,12 +166,16 @@ struct LeadConditionsForm: View {
                 Text(store.fieldConfig?.labels?[$0] ?? LeadCriteria.label($0)).tag($0)
             }
             ForEach(custom) { Text($0.label).tag($0.id) }
-        }.onValueChange(of: filter.field) { _ in draft.conditions[i].op = "contains" }.withCustomInstrumentationConfig(
+        }.onValueChange(of: filter.field) { _ in
+            guard draft.conditions.indices.contains(i) else { return }
+            draft.conditions[i].op = "contains"
+            draft.conditions[i].value = ""
+        }.withCustomInstrumentationConfig(
             .useControlName("Column"), .doNotReportStateVariable)
         Picker("Comparison", selection: $draft.conditions[i].op.trackingSelection("Comparison")) {
             ForEach(["contains", "equals", "startsWith", "empty", "notEmpty"], id: \.self) { Text(LeadCriteria.label($0)).tag($0) }
             if ["stage", "source", "company"].contains(filter.field)
-                || custom.contains(where: { $0.id == filter.field && $0.type == "select" })
+                || custom.contains(where: { $0.id == filter.field && ["select", "multiSelect"].contains($0.type) })
             {
                 Text("Exact match").tag("exact")
             }
@@ -182,7 +186,15 @@ struct LeadConditionsForm: View {
                 Text("After").tag("after")
             }
         }.withCustomInstrumentationConfig(.useControlName("Comparison"), .doNotReportStateVariable)
-        if !["empty", "notEmpty"].contains(filter.op) {
+        if filter.op == "exact", let field = custom.first(where: { $0.id == filter.field && !$0.options.isEmpty }) {
+            Picker("Value", selection: $draft.conditions[i].value.trackingSelection("Select filter choice")) {
+                Text("Choose").tag("")
+                ForEach(field.options, id: \.self) { Text($0).tag($0) }
+                if !filter.value.isEmpty && !field.options.contains(filter.value) {
+                    Text(filter.value).tag(filter.value)
+                }
+            }.withCustomInstrumentationConfig(.useControlName("Select filter choice"), .doNotReportStateVariable)
+        } else if !["empty", "notEmpty"].contains(filter.op) {
             TextField(["before", "after"].contains(filter.op) ? "YYYY-MM-DD" : "Value", text: $draft.conditions[i].value)
                 .trackInputFocus("Focus lead filter input")
         }

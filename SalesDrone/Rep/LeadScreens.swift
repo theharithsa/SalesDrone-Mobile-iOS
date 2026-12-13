@@ -57,6 +57,7 @@ struct LeadScreen: View {
     @State private var linkedTasks: [RepTask] = []
     @State private var taskHistoryError: String?
     @State private var commenting = false
+    @State private var layoutPresented = false
     @State private var editing: RepLead?
     @State private var archiveCandidate: RepLead?
     @State private var confirmingArchive = false
@@ -74,6 +75,61 @@ struct LeadScreen: View {
             events.map(LeadHistoryItem.activity)
             + (activity == "All" ? linkedTasks.map(LeadHistoryItem.task) : [])
         return entries.sorted { ($0.recordedAt ?? .distantPast) > ($1.recordedAt ?? .distantPast) }
+    }
+
+    @ViewBuilder private var conversation: some View {
+        Text("Conversation").font(.title2.bold()).padding(.top,24).padding(.bottom,11)
+        if typeSize.isAccessibilitySize { activityPicker.pickerStyle(.menu) }
+        else { activityPicker.pickerStyle(.segmented) }
+        if history.isEmpty { Text("No activity in this view").foregroundStyle(.secondary).padding(.vertical, 22) }
+        ForEach(history) { item in
+            switch item {
+            case .activity(let event):
+            VStack(alignment:.leading,spacing:8) {
+                    Text(
+                        event.imported == true
+                            ? "Original date not recorded"
+                            : event.createdAt.formatted(date: .abbreviated, time: .shortened)
+                    ).font(.footnote).foregroundStyle(.secondary)
+                if let outcome = event.outcome {
+                    Text([outcome,event.disposition].compactMap { $0 }.filter { $0 != "None" }.joined(separator:" · ")).font(.headline)
+                }
+                if !event.notes.isEmpty { Text(event.notes).font(.body) }
+                    if event.autoReminder != nil
+                        || (["call", "note"].contains(event.type) && session.can("activities:write")
+                            && (session.isAdmin || event.actorUid == session.uid))
+                    {
+                        NavigationLink("Review activity") { ActivityEditor(event: event) }
+                            .withCustomInstrumentationConfig(
+                                .useControlName("Review activity"), .doNotReportStateVariable)
+                    }
+                if event.actorUid != nil, event.actorUid == session.uid {
+                    Text(session.displayName).font(.footnote.weight(.semibold))
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,15)
+            case .task(let task):
+                NavigationLink {
+                    TaskDetailView(task: task)
+                } label: {
+                    VStack(alignment: .leading) {
+                        Text(
+                            task.createdAt?.formatted(date: .abbreviated, time: .shortened)
+                                ?? "Created date not recorded"
+                        ).font(.footnote).foregroundStyle(.secondary)
+                        LabeledContent(task.title, value: task.state)
+                    }
+                }.padding(.vertical, 8).withCustomInstrumentationConfig(
+                    .useControlName("Open linked task"), .doNotReportStateVariable)
+            }
+            Divider()
+        }
+        if activity == "All", let taskHistoryError { Text(taskHistoryError).foregroundStyle(.secondary) }
+        if session.can("activities:write") {
+            Button {
+                MobileTelemetry.action("Add comment")
+                commenting = true
+            } label: { Label("Add comment", systemImage: "square.and.pencil") }.padding(.vertical,16).withCustomInstrumentationConfig(.useControlName("Add comment"))
+        }
     }
 
     private var activityPicker: some View {
@@ -111,63 +167,18 @@ struct LeadScreen: View {
                         if !lead.canContact {
                             Label(lead.doNotContact ? "Do not contact" : "Contact details need review",systemImage:"exclamationmark.circle").font(.subheadline).padding(.top,12)
                         }
-                        LeadAttributes(lead: lead).padding(.vertical, 12)
-                        Text("Conversation").font(.title2.bold()).padding(.top,24).padding(.bottom,11)
-                        if typeSize.isAccessibilitySize { activityPicker.pickerStyle(.menu) }
-                        else { activityPicker.pickerStyle(.segmented) }
-                        if history.isEmpty { Text("No activity in this view").foregroundStyle(.secondary).padding(.vertical, 22) }
-                        ForEach(history) { item in
-                            switch item {
-                            case .activity(let event):
-                            VStack(alignment:.leading,spacing:8) {
-                                    Text(
-                                        event.imported == true
-                                            ? "Original date not recorded"
-                                            : event.createdAt.formatted(date: .abbreviated, time: .shortened)
-                                    ).font(.footnote).foregroundStyle(.secondary)
-                                if let outcome = event.outcome {
-                                    Text([outcome,event.disposition].compactMap { $0 }.filter { $0 != "None" }.joined(separator:" · ")).font(.headline)
-                                }
-                                if !event.notes.isEmpty { Text(event.notes).font(.body) }
-                                    if event.autoReminder != nil
-                                        || (["call", "note"].contains(event.type) && session.can("activities:write")
-                                            && (session.isAdmin || event.actorUid == session.uid))
-                                    {
-                                        NavigationLink("Review activity") { ActivityEditor(event: event) }
-                                            .withCustomInstrumentationConfig(
-                                                .useControlName("Review activity"), .doNotReportStateVariable)
-                                    }
-                                if event.actorUid != nil, event.actorUid == session.uid {
-                                    Text(session.displayName).font(.footnote.weight(.semibold))
-                                }
-                            }.frame(maxWidth:.infinity,alignment:.leading).padding(.vertical,15)
-                            case .task(let task):
-                                NavigationLink {
-                                    TaskDetailView(task: task)
-                                } label: {
-                                    VStack(alignment: .leading) {
-                                        Text(
-                                            task.createdAt?.formatted(date: .abbreviated, time: .shortened)
-                                                ?? "Created date not recorded"
-                                        ).font(.footnote).foregroundStyle(.secondary)
-                                        LabeledContent(task.title, value: task.state)
-                                    }
-                                }.padding(.vertical, 8).withCustomInstrumentationConfig(
-                                    .useControlName("Open linked task"), .doNotReportStateVariable)
+                        ForEach(session.leadSectionOrder, id: \.self) { section in
+                            switch section {
+                            case .details:
+                                LeadAttributes(lead: lead).padding(.vertical, 12)
+                            case .activity:
+                                conversation
+                            case .journey:
+                                NavigationLink("Lead journey",value:AppRoute.journey(id)).padding(.vertical,12)
                             }
                             Divider()
                         }
-                        if activity == "All", let taskHistoryError { Text(taskHistoryError).foregroundStyle(.secondary) }
-                        if session.can("activities:write") {
-                            Button {
-                                MobileTelemetry.action("Add comment")
-                                commenting = true
-                            } label: { Label("Add comment", systemImage: "square.and.pencil") }.padding(.vertical,16).withCustomInstrumentationConfig(.useControlName("Add comment"))
-                        }
-                        Divider()
                         NavigationLink("Files",value:AppRoute.files(id)).padding(.vertical,12)
-                        Divider()
-                        NavigationLink("Lead journey",value:AppRoute.journey(id)).padding(.vertical,12)
                     }.padding(.horizontal,20).padding(.vertical,12)
                 }
                 .refreshable {
@@ -184,6 +195,11 @@ struct LeadScreen: View {
                                 } label: { Label("Edit lead", systemImage: "pencil") }.withCustomInstrumentationConfig(.useControlName("Edit lead"))
                                 Divider()
                             }
+                            Button {
+                                MobileTelemetry.action("Open lead layout")
+                                layoutPresented = true
+                            } label: { Label("Lead layout", systemImage: "list.bullet") }
+                                .withCustomInstrumentationConfig(.useControlName("Open lead layout"), .doNotReportStateVariable)
                             Button {
                                 MobileTelemetry.action("Files")
                                 nav.push(.files(id))
@@ -261,6 +277,7 @@ struct LeadScreen: View {
             Text("Pending outreach for " + store.displayName(for: lead) + " will be cancelled. You can restore this lead from Archives.")
         }
         .repError($actionError)
+        .sheet(isPresented: $layoutPresented) { LeadLayout() }
         .navigationTitle("Lead").navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         .task(id:id) { await reload() }
@@ -309,73 +326,71 @@ struct LeadScreen: View {
 }
 
 struct BookScreen: View {
+    let leads: [RepLead]
+    let scores: [String: DirectoryScore]
     @EnvironmentObject private var store: RepStore
     @EnvironmentObject private var nav: AppNavigation
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var scheme
     @State private var page = 0
     @State private var error: String?
     @State private var direction = 1
     private var index: [RepLead] {
-        store.leads.sorted { store.displayName(for: $0).localizedCaseInsensitiveCompare(store.displayName(for: $1)) == .orderedAscending }
+        leads.sorted { store.displayName(for: $0).localizedCaseInsensitiveCompare(store.displayName(for: $1)) == .orderedAscending }
     }
     private var pageCount: Int { max(1,(index.count + 2)/3) }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment:.leading,spacing:0) {
-                Text("Lead index").font(.largeTitle.bold())
-                Text("\(index.count) leads").font(.subheadline).foregroundStyle(.secondary).padding(.top,6)
-                Divider().padding(.top,26)
-                VStack(spacing:0) {
-                    ForEach(Array(index.dropFirst(min(page,pageCount-1)*3).prefix(3))) { lead in
-                        let name = store.displayName(for: lead)
-                        HStack(spacing: 4) {
-                            Button {
-                                MobileTelemetry.action("Open lead from book")
-                                nav.push(.lead(lead.id))
-                            } label: {
-                                HStack(alignment:.top) {
-                                    RepMonogram(name: name, size: 32)
-                                    VStack(alignment:.leading,spacing:6) {
-                                        Text(name).font(.headline)
+        VStack(alignment:.leading,spacing:0) {
+            Text("Lead index").font(.largeTitle.bold())
+            Text("\(index.count) leads").font(.subheadline).foregroundStyle(.secondary).padding(.top,6)
+            Divider().padding(.top,26)
+            VStack(spacing:0) {
+                ForEach(Array(index.dropFirst(min(page,pageCount-1)*3).prefix(3))) { lead in
+                    let name = store.displayName(for: lead)
+                    HStack(spacing: 4) {
+                        Button {
+                            MobileTelemetry.action("Open lead from book")
+                            nav.push(.lead(lead.id))
+                        } label: {
+                            HStack(alignment:.top) {
+                                RepMonogram(name: name, size: 32)
+                                VStack(alignment:.leading,spacing:6) {
+                                    Text(name).font(.headline)
+                                    if store.fieldConfig?.hiddenFields?.contains("company") != true {
                                         Text(lead.company).font(.subheadline)
-                                        Text(lead.stage).font(.footnote.weight(.medium)).foregroundStyle(.tint)
                                     }
-                                    Spacer()
-                                    Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
-                                }.contentShape(Rectangle()).padding(.vertical,17)
-                            }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open lead from book"))
-                            LeadCallButton(lead: lead, contacts: store.phoneContacts(for: lead),
-                                           identifier: "leads.call", error: $error)
-                        }
-                        Divider()
+                                    if let label = scores[lead.id]?.summary(version: lead.version) {
+                                        Text(label).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Text(lead.stage).font(.footnote.weight(.medium)).foregroundStyle(.tint)
+                                }
+                                Spacer()
+                                Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+                            }.contentShape(Rectangle()).padding(.vertical,17)
+                        }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open lead from book"))
+                        LeadCallButton(lead: lead, contacts: store.phoneContacts(for: lead),
+                                       identifier: "leads.call", error: $error)
                     }
-                }.id(page)
-                    .transition(reduceMotion ? .opacity : .asymmetric(insertion:.move(edge:direction > 0 ? .trailing : .leading).combined(with:.opacity),removal:.opacity))
-                HStack {
-                    Button {
-                        MobileTelemetry.action("Previous sheet")
-                        turn(-1)
-                    } label: { Label("Previous sheet", systemImage: "chevron.left") }.disabled(page == 0).withCustomInstrumentationConfig(.useControlName("Previous sheet"))
-                    Spacer()
-                    Text("Sheet \(min(page+1,pageCount)) of \(pageCount)").font(.subheadline)
-                    Spacer()
-                    Button {
-                        MobileTelemetry.action("Next sheet")
-                        turn(1)
-                    } label: { Label("Next sheet", systemImage: "chevron.right") }.disabled(page+1 >= pageCount).withCustomInstrumentationConfig(.useControlName("Next sheet"))
-                }.labelStyle(.iconOnly).padding(.vertical,21)
-                if store.nextLeadPage != nil {
-                    Button("Load more leads") {
-                        MobileTelemetry.action("Load more leads")
-                        Task { do { try await store.loadMoreLeads() } catch { self.error = error.localizedDescription } }
-                    }.withCustomInstrumentationConfig(.useControlName("Load more leads"))
+                    Divider()
                 }
-            }.padding(.horizontal,25).padding(.top,15)
+            }.id(page)
+                .transition(reduceMotion ? .opacity : .asymmetric(insertion:.move(edge:direction > 0 ? .trailing : .leading).combined(with:.opacity),removal:.opacity))
+            HStack {
+                Button {
+                    MobileTelemetry.action("Previous sheet")
+                    turn(-1)
+                } label: { Label("Previous sheet", systemImage: "chevron.left") }.disabled(page == 0).withCustomInstrumentationConfig(.useControlName("Previous sheet"))
+                Spacer()
+                Text("Sheet \(min(page+1,pageCount)) of \(pageCount)").font(.subheadline)
+                Spacer()
+                Button {
+                    MobileTelemetry.action("Next sheet")
+                    turn(1)
+                } label: { Label("Next sheet", systemImage: "chevron.right") }.disabled(page+1 >= pageCount).withCustomInstrumentationConfig(.useControlName("Next sheet"))
+            }.labelStyle(.iconOnly).padding(.vertical,21)
         }
-        .background(scheme == .dark ? Color(uiColor:.secondarySystemBackground) : Color(white:245/255))
-        .navigationTitle("Book mode").navigationBarTitleDisplayMode(.inline)
+        .buttonStyle(.plain)
+        .onValueChange(of: leads.map(\.id)) { _ in page = min(page, pageCount - 1) }
         .repError($error)
         .simultaneousGesture(DragGesture(minimumDistance:45).onEnded { value in
             guard abs(value.translation.width) > 1.6 * abs(value.translation.height) else { return }

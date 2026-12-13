@@ -49,6 +49,8 @@ struct LiveProfile: Decodable {
         let appearance: String?
         let accentPalette: String?
         let bookMode: Bool?
+        var fontStyle: String? = nil
+        var displayScale: Int? = nil
         let timezone: String?
         let automaticReminders: Bool?
         let reminderTime: String?
@@ -140,14 +142,18 @@ final class SalesDroneAPI {
 
     func profile() async throws -> LiveProfile { try await request("/me") }
 
-    func updatePreferences(appearance: String, accentPalette: String, bookMode: Bool, timezone: String) async throws {
+    func updatePreferences(appearance: String, accentPalette: String, bookMode: Bool, timezone: String,
+                           fontStyle: String? = nil, displayScale: Int? = nil) async throws {
         struct Update: Encodable {
             let appearance: String
             let accentPalette: String
             let bookMode: Bool
             let timezone: String
+            let fontStyle: String?
+            let displayScale: Int?
         }
-        let update = Update(appearance: appearance, accentPalette: accentPalette, bookMode: bookMode, timezone: timezone)
+        let update = Update(appearance: appearance, accentPalette: accentPalette, bookMode: bookMode, timezone: timezone,
+                            fontStyle: fontStyle, displayScale: displayScale)
         let _: LiveProfile.Preferences = try await request("/me", method: "PATCH", body: update)
     }
 

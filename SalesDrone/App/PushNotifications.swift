@@ -58,6 +58,11 @@ final class SalesDronePush: NSObject, ObservableObject, UIApplicationDelegate, U
         } catch { status = "Couldn’t register this iPhone. Try again." }
     }
 
+    func isRegisteredHere(_ id: String, for session: AppSession) -> Bool {
+        guard let uid = session.uid, UserDefaults.standard.string(forKey: enabledKey) == uid else { return false }
+        return UserDefaults.standard.string(forKey: idKey) == id
+    }
+
     func disable(_ session: AppSession) async throws {
         guard let uid = session.uid, UserDefaults.standard.string(forKey: enabledKey) == uid else { return }
         let pending = registration
@@ -168,6 +173,9 @@ struct PushSettings: View {
                     }
                 }.withCustomInstrumentationConfig(.useControlName("Disable on this iPhone"), .doNotReportStateVariable)
                 if !push.status.isEmpty { Text(push.status) }
+                NavigationLink("Registered devices") {
+                    NotificationDevices().trackDestination("View notification devices")
+                }.withCustomInstrumentationConfig(.useControlName("View notification devices"), .doNotReportStateVariable)
             } else {
                 Text("Sign in to receive workspace notifications on this iPhone.")
             }
