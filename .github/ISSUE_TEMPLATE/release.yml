@@ -3,6 +3,7 @@ description: Track a release candidate through verification and recovery
 title: "[Release] "
 type: Task
 labels: ["type: task"]
+projects: ["theharithsa/6"]
 body:
   - type: textarea
     id: scope

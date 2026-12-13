@@ -35,6 +35,27 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(api.call_count, 2)
         api.assert_called_with('repos/org/app/issues/42/labels', method='POST', payload={'labels': ['type: epic']})
 
+    def test_pr_run_reads_repository_metadata_and_ignores_pushes(self):
+        api = Mock(return_value={'number': 24})
+        run = {'event': 'pull_request', 'pull_requests': [{'number': 24}]}
+        payload = {'workflow_run': run}
+        items = items_for_event('repos/org/app', 'milestones', 'workflow_run', payload, api)
+        self.assertEqual(items, [{'number': 24}])
+        api.assert_called_once_with('repos/org/app/issues/24')
+        run['event'] = 'push'
+        self.assertEqual(items_for_event('repos/org/app', 'milestones', 'workflow_run', payload, api), [])
+        api.assert_called_once()
+
+    def test_pr_run_without_a_number_repairs_only_open_unassigned_work(self):
+        api = Mock(return_value=[])
+        run = {'event': 'pull_request', 'pull_requests': []}
+        items_for_event('repos/org/app', 'milestones', 'workflow_run', {'workflow_run': run}, api)
+        api.assert_called_once_with('repos/org/app/issues?state=open&per_page=100&milestone=none', paginate=True)
+        run['pull_requests'] = [{'number': '../invalid'}]
+        with self.assertRaisesRegex(ValueError, 'missing valid item number'):
+            items_for_event('repos/org/app', 'milestones', 'workflow_run', {'workflow_run': run}, api)
+        api.assert_called_once()
+
     def test_untyped_item_uses_repository_native_type_when_enabled(self):
         types = {'data': {'repository': {'issueTypes': {
             'nodes': [{'name': 'Bug', 'id': 'type-id', 'isEnabled': True}],

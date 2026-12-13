@@ -3,6 +3,7 @@ description: A new or improved capability
 title: "[Feature] "
 type: Feature
 labels: ["type: feature"]
+projects: ["theharithsa/6"]
 body:
   - type: textarea
     id: outcome

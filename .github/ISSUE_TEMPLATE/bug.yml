@@ -3,6 +3,7 @@ description: Safe reproduction and expected behavior
 title: "[Bug] "
 type: Bug
 labels: ["type: bug"]
+projects: ["theharithsa/6"]
 body:
   - type: input
     id: affected

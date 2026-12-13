@@ -21,7 +21,8 @@ Owner: theharithsa. Scope: Python standard-library repository tooling; no applic
 | `.github/workflows/foundation.yml` | Linux/Windows checks with strict encoding; required `foundation` aggregate fails unless both succeed |
 | `.github/workflows/product-pages.yml` | Read-only curated docs packaging, followed by default-branch Pages publication when enabled |
 | `.github/workflows/project-issue-types.yml` | Metadata-only issue type reconciliation; personal-repo label fallback |
-| `.github/workflows/project-milestones.yml` | Metadata-only milestone assignment/reconciliation for issues and PRs |
+| `.github/workflows/project-milestones.yml` | Assign missing milestones on issue events and requested Foundation PR runs. Only use default-branch code and GitHub metadata. |
+| `.github/ISSUE_TEMPLATE/` | File work in [SalesDrone for iOS](https://github.com/users/theharithsa/projects/6) when the reporter has Project write access. Check [delivery](../../docs/delivery.md) for the intake and repair paths. |
 
 ## Registration and recovery
 

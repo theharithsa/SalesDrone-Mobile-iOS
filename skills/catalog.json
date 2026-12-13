@@ -145,7 +145,8 @@
       "skillId": "service-foundation-tooling",
       "sourcePaths": [
         "scripts",
-        ".github/workflows"
+        ".github/workflows",
+        ".github/ISSUE_TEMPLATE"
       ],
       "entrypoints": [
         "scripts/check_foundation.py",
@@ -153,10 +154,11 @@
         "scripts/check_docs_impact.py",
         "scripts/build_public_docs.py",
         "scripts/add_service_skill.py",
-        "scripts/repository_ruleset.py"
+        "scripts/repository_ruleset.py",
+        "scripts/github_intake.py"
       ],
-      "owner": null,
-      "status": "planned",
+      "owner": "theharithsa",
+      "status": "active",
       "dependsOn": [],
       "contracts": [
         "schemas/catalog.schema.json",
@@ -168,7 +170,7 @@
         "sh scripts/check.sh"
       ],
       "continuation": "skills/service-foundation-tooling/continuation.md",
-      "lastReviewedRevision": null
+      "lastReviewedRevision": "c0310c11d017eb2284fa365ed709ece21db1aa03"
     },
     {
       "id": "salesdrone-ios",

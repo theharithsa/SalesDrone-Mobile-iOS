@@ -3,6 +3,7 @@ description: An actionable task with decisions and completion criteria
 title: "[Task] "
 type: Task
 labels: ["type: task"]
+projects: ["theharithsa/6"]
 body:
   - type: textarea
     id: goal
