@@ -170,7 +170,7 @@
         "sh scripts/check.sh"
       ],
       "continuation": "skills/service-foundation-tooling/continuation.md",
-      "lastReviewedRevision": "c0310c11d017eb2284fa365ed709ece21db1aa03"
+      "lastReviewedRevision": "11cc950a0f4e628dad6ccf8bba0d84c8a283d2f3"
     },
     {
       "id": "salesdrone-ios",

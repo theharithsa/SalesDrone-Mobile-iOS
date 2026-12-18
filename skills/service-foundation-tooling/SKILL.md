@@ -24,6 +24,12 @@ Owner: theharithsa. Scope: Python standard-library repository tooling; no applic
 | `.github/workflows/project-milestones.yml` | Assign missing milestones on issue events and requested Foundation PR runs. Only use default-branch code and GitHub metadata. |
 | `.github/ISSUE_TEMPLATE/` | File work in [SalesDrone for iOS](https://github.com/users/theharithsa/projects/6) when the reporter has Project write access. Check [delivery](../../docs/delivery.md) for the intake and repair paths. |
 
+## GitHub Project and intake
+
+- File iOS work in SalesDrone-Mobile-iOS. Its public Project auto-adds open issues and pull requests from this repository. Use All work to find the item and check its status, milestone, and sprint. [SalesDrone for iOS](https://github.com/users/theharithsa/projects/6/views/1)
+- Reopened items return to Backlog. Closed items and merged pull requests move to Done. Roadmap uses Sprint start and end. After editing a Project setting, reopen it in GitHub and verify the saved value. [Project setup](https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues/25)
+- Update this skill and the handoff when changing Project settings, issue forms, milestone automation or CI. Record the observed result and use the next qualifying item to check automation. [Continuation](continuation.md)
+
 ## Registration and recovery
 
 - Generator preflight rejects unsafe paths, duplicate identities, symlinks and existing output. Exclusive catalog lock coordinates generators; final replacement is atomic; failed generation removes only its newly created directory.
