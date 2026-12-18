@@ -47,12 +47,24 @@ def api(endpoint, *, method='GET', payload=None, paginate=False):
 def items_for_event(repo, mode, event, payload, request):
     if event in ('issues', 'pull_request_target'):
         key = 'issue' if event == 'issues' else 'pull_request'
-        number = payload.get(key, {}).get('number')
-        if type(number) is not int or number <= 0:
-            raise ValueError(f'{event}: missing valid item number')
-        return [request(f'{repo}/issues/{number}')]
-    if event not in ('schedule', 'workflow_dispatch'):
+        targets = [payload.get(key, {})]
+    elif event == 'workflow_run':
+        run = payload['workflow_run']
+        if mode != 'milestones' or run['event'] != 'pull_request':
+            return []
+        # Fork runs may have no associated PR numbers. In that case use
+        # the same bounded recovery query as scheduled milestone intake.
+        targets = run.get('pull_requests') or []
+    elif event in ('schedule', 'workflow_dispatch'):
+        targets = []
+    else:
         raise ValueError(f'Unsupported intake event: {event}')
+
+    if targets:
+        numbers = [target.get('number') for target in targets]
+        if any(type(number) is not int or number <= 0 for number in numbers):
+            raise ValueError(f'{event}: missing valid item number')
+        return [request(f'{repo}/issues/{number}') for number in numbers]
     # Open work is the scheduled repair scope. Older closed items can be
     # reconciled against verified releases using the project tracking procedure.
     query = 'state=open&per_page=100'

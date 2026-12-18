@@ -5,6 +5,16 @@ for the canonical workflow and its project checklist. Use the
 [catalog](catalog.json) to find affected service skills, dependencies and
 continuation records.
 
+## Update skills with every change
+
+Include the affected files under `skills/` in the same update as source, release, or GitHub configuration changes.
+
+- Update the owning `SKILL.md` with the current procedure and the continuation with the latest verified state, source or settings, and any pending checks.
+- Review [the catalog](catalog.json) for changes to ownership, paths, checks, or the reviewed revision.
+- For GitHub Project, issue intake, or CI changes, use the [foundation tooling skill](service-foundation-tooling/SKILL.md) and its [continuation](service-foundation-tooling/continuation.md).
+
+Use the [service policy](../.agents/skills/app-launchpad/references/services.md) for the required details.
+
 ## Register a service
 
 ```sh

@@ -3,6 +3,7 @@ description: Maintenance, research, documentation or infrastructure work
 title: "[Task] "
 type: Task
 labels: ["type: task"]
+projects: ["theharithsa/6"]
 body:
   - type: textarea
     id: outcome
