@@ -10,6 +10,28 @@ concurrency:
   group: foundation-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  skill-updates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify service skills and handoffs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Prefer the target's policy, including when a PR edits the validator.
+          # The initial rollout also has to run on branches without the script.
+          if git cat-file -e "$BASE:scripts/check_skill_updates.py" 2>/dev/null; then
+            git show "$BASE:scripts/check_skill_updates.py" > "$RUNNER_TEMP/skills.py"
+            python3 -I "$RUNNER_TEMP/skills.py" "$BASE" "$HEAD"
+          else
+            python3 -I scripts/check_skill_updates.py "$BASE" "$HEAD"
+          fi
+
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -71,12 +93,13 @@ jobs:
 
   foundation:
     if: always()
-    needs: [lint, platform]
+    needs: [skill-updates, lint, platform]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     steps:
-      - name: Require lint and successful Linux and Windows checks
+      - name: Require skills, lint and all Linux and Windows results
         env:
+          SKILLS_RESULT: ${{ needs.skill-updates.result }}
           LINT_RESULT: ${{ needs.lint.result }}
           PLATFORM_RESULT: ${{ needs.platform.result }}
-        run: test "$LINT_RESULT" = success && test "$PLATFORM_RESULT" = success
+        run: test "$SKILLS_RESULT" = success && test "$LINT_RESULT" = success && test "$PLATFORM_RESULT" = success
