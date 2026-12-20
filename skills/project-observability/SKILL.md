@@ -14,3 +14,5 @@ description: Maintain Dynatrace runtime and delivery instrumentation. Use when a
 
 
 For native workspace features, verify the SDK-generated controls and route binding with the interaction audit after building. Match the bounded operation for a selected workflow to the backend span using the attempt's trace ID. Keep email bodies, criteria, device tokens, credentials and CRM field values out of action names and business events. [Operation map](../../SalesDrone/Integration/MobileAPITelemetry.swift)
+
+For the [web workflow checks](../../docs/testing.md#build-11-workflow-checks), inspect the names of score batches, device tests, import errors, activity summaries and index status calls. Keep selected choices, column headers, device identifiers, mail links and query text out of names. Run `python3 scripts/check-ios-interactions.py` after a build. Record generated coverage separately from confirmed tenant events.

@@ -86,10 +86,10 @@ extension RepLead {
 struct RepLeadPatch: Encodable {
     let expectedVersion: Int
     let name, company, phone, email, source, stage: String?
-    let location, zone, enquiryDate, initialDiscussion: String?
+    let location, zone, enquiryDate, initialDiscussion, legacyStatus, countryCode, comments: String?
     let customFields: [String: RepFieldValue]?
 
-    init(original: RepLead, edited: RepLead) {
+    init(original: RepLead, edited: RepLead, comment: String = "") {
         expectedVersion = original.version
         func difference(_ before: String, _ after: String) -> String? {
             guard before != after else { return nil }
@@ -106,13 +106,16 @@ struct RepLeadPatch: Encodable {
         zone = difference(original.zone ?? "", edited.zone ?? "")
         enquiryDate = difference(original.enquiryDate ?? "", edited.enquiryDate ?? "")
         initialDiscussion = difference(original.initialDiscussion ?? "", edited.initialDiscussion ?? "")
+        legacyStatus = difference(original.legacyStatus ?? "", edited.legacyStatus ?? "")
+        countryCode = difference(original.countryCode ?? "", edited.countryCode ?? "")
+        comments = difference("", comment)
         let changed = edited.customFields.filter { original.customFields[$0.key] != $0.value }
         customFields = changed.isEmpty ? nil : changed
     }
 
     var hasChanges: Bool {
         customFields != nil
-            || [name, company, phone, email, source, stage, location, zone, enquiryDate, initialDiscussion].contains { $0 != nil }
+            || [name, company, phone, email, source, stage, location, zone, enquiryDate, initialDiscussion, countryCode, legacyStatus, comments].contains { $0 != nil }
     }
 
     func applying(to lead: RepLead) -> RepLead {
@@ -127,6 +130,11 @@ struct RepLeadPatch: Encodable {
         result.email = email ?? lead.email
         result.source = source ?? lead.source
         result.stage = stage ?? lead.stage
+        if let countryCode {
+            result.countryCode = countryCode
+            if countryCode != lead.countryCode { result.phoneNormalized = nil }
+        }
+        if let legacyStatus { result.legacyStatus = legacyStatus }
         if let location { result.location = location }
         if let zone { result.zone = zone }
         if let enquiryDate { result.enquiryDate = enquiryDate }
@@ -205,6 +213,8 @@ struct RepEnquiryDraft: Equatable {
     var phone = ""
     var email = ""
     var source = "Referral"
+    var stage = "New"
+    var legacyStatus = ""
     var enquiryDate = Date.now
     var notes = ""
     var countryCode = "+91"

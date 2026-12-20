@@ -37,6 +37,7 @@ struct SalesDroneApp: App {
                 .environmentObject(session)
                 .environmentObject(rep)
                 .defaultAppStorage(defaults)
+                .modifier(ReadingPreferences(preferences: session.preview ?? session.preferences))
                 .environment(\.timeZone, TimeZone(identifier: session.preferences.timezone) ?? .current)
                 .preferredColorScheme((session.preview ?? session.preferences).appearance.scheme)
                 .tint((session.preview ?? session.preferences).accent.color)
@@ -45,7 +46,11 @@ struct SalesDroneApp: App {
                 }
                 .onValueChange(of: session.uid) { _ in push.connect(session) }
                 .onOpenURL { _ = session.auth.handle($0) }
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    session.api?.invalidateReads()
+                }
                 .onValueChange(of: phase) { phase in
+                    if phase == .background { session.api?.invalidateReads() }
                     if phase == .active {
                         MobileTelemetry.shared.activate()
                         Task { await session.renewMembership(rep: rep) }
@@ -131,6 +136,15 @@ private struct SalesDroneTabs: View {
 
     var body: some View {
         tabs
+        .background {
+            Button {
+                MobileTelemetry.action("Quick navigation shortcut")
+                navigation.showingNavigation = true
+            } label: { Color.clear.frame(width: 0, height: 0) }
+                .keyboardShortcut("k", modifiers: .command).accessibilityHidden(true)
+                .withCustomInstrumentationConfig(.useControlName("Quick navigation shortcut"), .doNotReportStateVariable)
+        }
+        .sheet(isPresented: $navigation.showingNavigation) { QuickNavigation() }
         .sheet(item: $navigation.sheet) { item in
             NavigationStack {
                 if item == .inbox { InboxView() }

@@ -1,5 +1,33 @@
 # SalesDrone iOS handoff
 
+## Dashboard review on 20 December 2026
+
+[PR 30](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/30) targets the cache and dashboard branch in [PR 28](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/28). Its next target is [the workspace branch](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/24). Check the destination of each merge before treating the app as released.
+
+At `c115f39`, a Swift reproduction counted `2026-02-29` and `2026-03-01-extra` as March 1. The corrected [trend](../../SalesDrone/Workspace/WorkspaceTrend.swift) kept the total of 14 calls in each case and compared two weeks of seven for a valid range. Run the [calendar and cache tests](../../SalesDroneTests/RecentReadsTests.swift) and the Today and Workspace walkthrough on both simulator versions when changing date handling.
+
+## Build 11 web workflow review
+
+[Issue 29](https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues/29) builds on [build 10](https://github.com/theharithsa/SalesDrone-Mobile-iOS/commit/3b58ed30b536bc7f013a399868bfa2162c14c9b0). On 13 December 2026, salesdrone.in reported [2.17.0](https://github.com/theharithsa/SalesDrone/tree/2c631009d21c4feee81f5a8c955b5d9b42804613). The [comparison](../../docs/web-and-iphone.md) covers the signed-in workspace. Check the deployed revision before repeating this review.
+
+Build 11 adds multi-product leads, choice migrations, lead scores and layout, Book tools, quick navigation, display preferences, registered devices, formatted email, personal and team activity, research index status and spreadsheet review. The [test plan](../../docs/testing.md#build-11-workflow-checks) separates simulator fixtures from connected checks. The generated SwiftUI audit counted 184 button handlers, 94 selection bindings, 14 refresh handlers and 19 route links. No live tenant verification was performed for these changes.
+
+The parent release passed 85 selected tests using local fixtures. A separate in-memory check of equivalent request bodies covered selecting a second product, exact filters before and after a choice rename, permission and version refusals, scores, display preferences, personal activity and import errors. The simulator suites use isolated accounts. Verify actual delivery, background jobs and device performance separately before release. Keep real accounts and signing settings outside source control.
+
+[PR 30](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/30) contains [the app changes](https://github.com/theharithsa/SalesDrone-Mobile-iOS/commit/fd2f2ef727ca971d62d5cdbfac62f065cf39abf3). On 13 December 2026, the iPhone Air simulator on iOS 27.2 passed 66 unit and API tests and 24 UI tests. The iPhone 15 Pro simulator on iOS 17.5 passed 66 unit and API tests and 23 UI tests. The remaining tab-bar minimization check requires iOS 26 and passed on Air. Xcode 27.2 also built an unsigned Release arm64 app with version 1.0 (11), minimum OS 16.0. Both generated interaction reports passed. This candidate has no device installation or iOS 16 runtime result. Apple notification delivery depends on [SalesDrone PR 324](https://github.com/theharithsa/SalesDrone/pull/324), signing and Firebase APNs setup.
+
+The [local guide source](../../docs/public-guides.json) now puts the comparison chart on Workspace. From the locally built landing page at 390 and 1440 CSS pixels, the App guide, Settings and Developer setup links opened the expected pages. Product, import and email steps, display and notification settings, and Xcode instructions were present with no horizontal overflow. Repeat after publication. The provisional iOS design review scores 6/10. Verify VoiceOver and touch targets throughout the new flows, check large text at both screen extremes, and review dark-mode contrast and rich-text formatting on device.
+
+## Build 10 dashboard and cache review
+
+[Issue 27](https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues/27) builds on the [build 9 branch](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/24) at `f1b628f`. Review Today for metrics and upcoming work, Workspace for two weeks of activity and Insights for group drilldowns. The 30-second cache is per API client, holds up to 24 results with a 2 MiB encoded payload budget, and coalesces identical reads. It excludes account checks, record details and all mutations. Use the [cache and screen checks](../../docs/testing.md#build-10-cache-and-dashboard-checks) before the next device review.
+
+[PR 28](https://github.com/theharithsa/SalesDrone-Mobile-iOS/pull/28) contains the implementation at [b4a0a1b](https://github.com/theharithsa/SalesDrone-Mobile-iOS/commit/b4a0a1b47e20452332e09ba1e4be5fdb8097e22f). The [foundation run](https://github.com/theharithsa/SalesDrone-Mobile-iOS/actions/runs/49064430684) passed on Linux and Windows. The generated-source audit verified 162 button handlers, 81 selection bindings, 12 refresh callbacks and 19 value links covered by the route binding. A cache hit should produce no network trace or API response event.
+
+On 13 December 2026, Xcode 27.2 ran 56 unit and API tests and 19 UI tests per simulator against fictional records. The iPhone Air on iOS 27.2 passed all 75. The iPhone 15 Pro on iOS 17.5 passed 74 and skipped the iOS 26 tab minimization check. Neither run had failures. Screenshots confirmed separate layouts in light and dark appearances. Today also fit the largest Dynamic Type setting on the 15 Pro. The first read and two immediate revisits used one dashboard request. Two overlapping searches used one request.
+
+Before a device pilot, repeat a filter, change a lead from a second client, refresh the directory and compare both tabs with the same account and day range. Check that the series selector produces a named action and a forced read creates a trace-linked response event. Physical deployment, production telemetry, merge and distribution are pending.
+
 ## Build 9 workspace review
 
 The simulator candidate opens on the authorized server dashboard. Tasks, callbacks and recent enquiries follow the metrics. Company drilldowns, compound lead filters, batch preview, lead history, tasks, pilot email, spreadsheet review and the admin screens use SwiftUI and the existing v1 endpoints. Keep synthetic accounts confined to the Debug simulator transport. The same build can reach the production API only when separately configured and signed.

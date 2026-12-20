@@ -53,6 +53,7 @@ final class RepStore: ObservableObject {
         pullRefreshTask = nil
         completionKeys.removeAll()
         isDemo = false
+        api?.invalidateReads()
         api = nil
         records = .init()
         fields = [:]
@@ -157,6 +158,7 @@ final class RepStore: ObservableObject {
     func refresh() async {
         guard let api, !Task.isCancelled else { return }
         let token = generation
+        api.invalidateReads()
         let requestID = UUID()
         refreshID = requestID
         loading = true
@@ -199,8 +201,24 @@ final class RepStore: ObservableObject {
         }
     }
 
+    /// Revisiting a dashboard never reloads the task list, field options or lead directory.
+    func revisitDashboard() async {
+        guard let api, !loading, dashboard != nil else { return }
+        let id = refreshID
+        do {
+            let snapshot: DashboardSnapshot = try await api.recent(.dashboard)
+            guard id == refreshID else { return }
+            if dashboard != snapshot { dashboard = snapshot }
+            if dashboardError != nil { dashboardError = nil }
+        } catch {
+            guard id == refreshID, !(error is CancellationError) else { return }
+            if let denied = error as? APIError, [401, 403].contains(denied.status) { dashboard = nil }
+            dashboardError = "Workspace metrics couldn’t be refreshed."
+        }
+    }
+
     private func fetchDashboard(_ api: SalesDroneAPI) async -> Result<DashboardSnapshot, Error> {
-        do { return .success(try await api.request("/dashboard")) } catch { return .failure(error) }
+        do { return .success(try await api.recent(.dashboard)) } catch { return .failure(error) }
     }
 
     func loadMoreLeads() async throws {
@@ -242,8 +260,7 @@ final class RepStore: ObservableObject {
             // Its column predicate supports self-assignment for members of every role.
             let columns =
                 criteria.conditions + (assignedTo.map { [LeadCondition(field: "assignedToUid", op: "equals", value: $0)] } ?? [])
-            let encoded = try JSONEncoder().encode(columns)
-            params.append(.init(name: "filters", value: String(decoding: encoded, as: UTF8.self)))
+            params.append(try LeadCondition.queryItem(columns))
         }
 
         // The API can reach its scan limit before a match. Leave a continuation for
@@ -254,9 +271,12 @@ final class RepStore: ObservableObject {
         for _ in 0..<10 {
             var pageQuery = params
             if let nextCursor { pageQuery.append(.init(name: "cursor", value: nextCursor)) }
-            let page: RepPage<RepLead> = try await api.request("/leads", query: pageQuery)
+            let page: RepPage<RepLead> = try await api.recent(.leads, query: pageQuery)
             try active(token)
-            if let after = page.nextCursor, !seen.insert(after).inserted { throw RepIssue.badPage }
+            if let after = page.nextCursor, !seen.insert(after).inserted {
+                api.invalidateReads()
+                throw RepIssue.badPage
+            }
             // Firebase UIDs are case-sensitive. The general-purpose column filter is not.
             let matches = assignedTo.map { uid in page.items.filter { $0.assignedToUid == uid } } ?? page.items
             if !matches.isEmpty || page.nextCursor == nil {
@@ -460,12 +480,13 @@ final class RepStore: ObservableObject {
                 let customFields: [String:RepFieldValue]
                 let assignedToUid: String?
                 let allowDuplicate: Bool
-                let location, zone: String
+                let location, zone, stage, legacyStatus: String
             }
             let values = Payload(name:draft.name,company:draft.company,phone:draft.phone,email:draft.email,
                                  source:draft.source,enquiryDate:date.string(from:draft.enquiryDate),
                 initialDiscussion: draft.notes, countryCode: draft.countryCode, customFields: draft.customFields,
-                assignedToUid: draft.assignedToUid, allowDuplicate: draft.allowDuplicate, location: draft.location, zone: draft.zone)
+                assignedToUid: draft.assignedToUid, allowDuplicate: draft.allowDuplicate, location: draft.location, zone: draft.zone,
+                stage: draft.stage, legacyStatus: draft.legacyStatus)
             let newLead: RepLead = try await api.request("/leads",method:"POST",body:values,idempotencyKey:uuid)
             try active(token)
             records.leads.removeAll { $0.id == newLead.id }
@@ -482,10 +503,10 @@ final class RepStore: ObservableObject {
             throw APIError(status: 409, code: "DUPLICATE_ARCHIVED", message: "An archived enquiry uses this contact. Review Archives to restore it.")
         }
         var next = records
-        let newLead = RepLead(id: UUID().uuidString, name: draft.name, company: draft.company, phone: draft.phone,
+        let newLead = RepLead(id: UUID().uuidString, name: draft.name, company: draft.company, stage: draft.stage, phone: draft.phone,
                               countryCode: draft.countryCode, email: draft.email, source: draft.source,
             assignedToUid: draft.assignedToUid ?? "demo", createdAt: .now, customFields: draft.customFields, location: draft.location,
-            zone: draft.zone)
+            zone: draft.zone, legacyStatus: draft.legacyStatus)
         next.leads.insert(newLead, at:0)
         if !draft.notes.isEmpty {
             next.activities.insert(.init(id:UUID().uuidString, leadId:newLead.id, type:"note",notes:draft.notes,createdAt:.now,actorUid:"demo"),at:0)
@@ -504,9 +525,9 @@ final class RepStore: ObservableObject {
         ].filter { lead($0.id) == nil }
     }
 
-    func editLead(_ original: RepLead, to edited: RepLead) async throws {
+    func editLead(_ original: RepLead, to edited: RepLead, comment: String = "") async throws {
         guard let local = lead(original.id), original.id == edited.id, !local.archived else { throw RepIssue.unavailable }
-        let patch = RepLeadPatch(original: original, edited: edited)
+        let patch = RepLeadPatch(original: original, edited: edited, comment: comment)
         guard patch.hasChanges else { return }
         let updated = patch.applying(to: local)
         if !updated.needsReview && updated.phone.isEmpty && updated.email.isEmpty {
@@ -532,7 +553,8 @@ final class RepStore: ObservableObject {
                 // Check the intended fields before treating that version conflict as a successful save.
                 guard (error as? APIError)?.code == "STALE_VERSION",
                       let current: RepLead = try? await api.request(path),
-                      !current.archived, current.version > original.version, patch.applying(to: current) == current else { throw error }
+                      !current.archived, current.version > original.version,
+                      patch.comments == nil || current.latestComment == patch.comments, patch.applying(to: current) == current else { throw error }
                 saved = current
             }
             try active(token)
@@ -542,7 +564,7 @@ final class RepStore: ObservableObject {
         }
         guard isDemo else { throw RepIssue.signedOut }
         guard local.version == original.version else {
-            if updated == local { return }
+            if updated == local && patch.comments == nil { return }
             throw RepIssue.conflict
         }
         let phone = updated.phone.filter(\.isNumber)
@@ -557,6 +579,11 @@ final class RepStore: ObservableObject {
         guard let index = next.leads.firstIndex(where: { $0.id == original.id }) else { throw RepIssue.unavailable }
         next.leads[index] = updated
         next.leads[index].version += 1
+        if let notes = patch.comments {
+            next.leads[index].latestComment = notes
+            next.activities.insert(.init(id: UUID().uuidString, leadId: original.id, type: "note",
+                                         notes: notes, createdAt: .now, actorUid: "demo"), at: 0)
+        }
         if let stage = patch.stage { next.recordStage(id: original.id, from: local.stage, to: stage) }
         next.activities.insert(.init(id: UUID().uuidString, leadId: original.id, type: "change",
                                      notes: patch.stage.map { "Stage changed to " + $0 } ?? "Lead details updated",

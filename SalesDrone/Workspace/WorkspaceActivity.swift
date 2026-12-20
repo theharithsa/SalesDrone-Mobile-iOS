@@ -13,7 +13,7 @@ struct WorkspaceInsights: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                WorkspaceDashboard(overview: false)
+                WorkspaceDashboard(.insights)
                 if rep.isDemo || rep.dashboard?.intelligenceEnabled == true {
                     if let brief { Text(brief) }
                     ForEach(insights, id: \.self) { insight in
@@ -72,7 +72,17 @@ private struct TeamSnapshot: Decodable {
     struct Member: Decodable, Identifiable {
         let id, name, role: String
         let assigned, calls, comments, completed: Int
+        var connected: Int? = nil
+        var leadsWorked: Int? = nil
+        var stageChanges: Int? = nil
+        var pending: Int? = nil
+        var overdue: Int? = nil
+        var active: Bool? = nil
+        var lastActivityAt: String? = nil
+        var stages: [DashboardSnapshot.Bucket]? = nil
     }
+    struct Day: Decodable { let date: String; let calls, comments: Int }
+    var trend: [Day]? = nil
     let members: [Member]
     let unassigned, unlistedAssigned: Int
 }
@@ -140,11 +150,13 @@ struct WorkspaceTeam: View {
                     Text("assigned leads").foregroundStyle(.secondary)
                 }
                 if team.unassigned > 0 { LabeledContent("Unassigned", value: String(team.unassigned)) }
+                if team.unlistedAssigned > 0 { LabeledContent("Other owners", value: String(team.unlistedAssigned)) }
             }
             Section("Members") {
                 ForEach(team.members) { member in
                     NavigationLink {
                         List {
+                            memberSummary(member)
                             WorkspaceDirectoryLink(route: .filteredLeads(field: "assignedToUid", value: member.id, title: "Assigned leads")) { Text("Assigned leads") }
                             CRMCollection(
                                 path: "/team/members/" + member.id + "/activities", query: params, empty: "No activity in this period"
@@ -158,7 +170,13 @@ struct WorkspaceTeam: View {
                             }
                         }.navigationTitle(member.name)
                     } label: {
-                        LabeledContent(member.name, value: String(member.assigned))
+                        VStack(alignment: .leading, spacing: 4) {
+                            LabeledContent(member.name, value: String(member.assigned))
+                            if let worked = member.leadsWorked {
+                                Text("\(worked) worked · \(member.calls) calls · \(member.comments) comments")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
                     }.withCustomInstrumentationConfig(.useControlName("Open workspace activity"), .doNotReportStateVariable)
                 }
             }
@@ -169,9 +187,41 @@ struct WorkspaceTeam: View {
                 LabeledContent("Comments", value: String(team.members.reduce(0) { $0 + $1.comments }))
                 if session.mode != .demo {
                     LabeledContent("Tasks completed", value: String(team.members.reduce(0) { $0 + $1.completed }))
+                    LabeledContent("Connected", value: String(team.members.compactMap(\.connected).reduce(0, +)))
+                    LabeledContent("Stage changes", value: String(team.members.compactMap(\.stageChanges).reduce(0, +)))
+                }
+            }
+            if let trend = team.trend, !trend.isEmpty {
+                TrackedDisclosure("Review daily team activity", title: Text("Daily activity (UTC)")) {
+                    ForEach(trend, id: \.date) { day in
+                        LabeledContent(day.date, value: "\(day.calls) calls · \(day.comments) comments")
+                    }
                 }
             }
         }.listStyle(.plain).headerProminence(.increased)
+    }
+
+    @ViewBuilder private func memberSummary(_ person: TeamSnapshot.Member) -> some View {
+        Section("Outreach") {
+            LabeledContent("Role", value: person.role)
+            if person.active == false { Text("Inactive member") }
+            if let worked = person.leadsWorked { LabeledContent("Leads worked", value: String(worked)) }
+            LabeledContent("Calls", value: String(person.calls))
+            if let connected = person.connected { LabeledContent("Connected", value: String(connected)) }
+            LabeledContent("Comments", value: String(person.comments))
+            if let changes = person.stageChanges { LabeledContent("Stage changes", value: String(changes)) }
+            if let last = workspaceDate(person.lastActivityAt) { LabeledContent("Last activity", value: last.formatted()) }
+        }
+        Section("Tasks") {
+            if let pending = person.pending { LabeledContent("Pending", value: String(pending)) }
+            if let overdue = person.overdue { LabeledContent("Overdue", value: String(overdue)) }
+            LabeledContent("Completed", value: String(person.completed))
+        }
+        if let stages = person.stages, !stages.isEmpty {
+            Section("Current assigned lead stages") {
+                ForEach(stages, id: \.label) { stage in LabeledContent(stage.label, value: String(stage.value)) }
+            }
+        }
     }
 }
 

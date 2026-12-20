@@ -13,12 +13,13 @@ Owner: theharithsa. Scope: Python standard-library repository tooling; no applic
 | `scripts/schema_validation.py`, `contracts.py` | [Schemas](../../schemas/README.md) and required/status constants; synchronize schema/validator/test changes |
 | `scripts/skill_catalog.py` | Accumulated sorted path, inventory and graph diagnostics; reads metadata without executing commands |
 | `scripts/check_links.py` | Local Markdown links in regular/hidden docs; no network; fenced examples excluded |
+| `scripts/check_skill_updates.py` | Compare the PR with its merge base using the target catalog. Require the affected service instructions and handoff together. |
 | `scripts/check_docs_impact.py` | PR event/body documentation decision; visible Updated/No change explanation required |
 | `scripts/build_public_docs.py` | Curated site build, safe output and local HTML link/anchor validation |
 | `scripts/add_service_skill.py` | Planned skill/continuation/catalog registration; no application source creation |
 | `scripts/repository_ruleset.py` | Local preview by default; explicit authorized apply and read-back verification |
 | `scripts/check.sh` | Shared CI/local entrypoint: foundation, links, docs decision/build and tests; `PYTHON` selects one executable; stops at first error |
-| `.github/workflows/foundation.yml` | Linux/Windows checks with strict encoding; required `foundation` aggregate fails unless both succeed |
+| `.github/workflows/foundation.yml` | Require skill updates, lint and every Linux/Windows combination in the aggregate |
 | `.github/workflows/product-pages.yml` | Read-only curated docs packaging, followed by default-branch Pages publication when enabled |
 | `.github/workflows/project-issue-types.yml` | Metadata-only issue type reconciliation; personal-repo label fallback |
 | `.github/workflows/project-milestones.yml` | Metadata-only milestone assignment/reconciliation for issues and PRs |
@@ -29,6 +30,12 @@ Owner: theharithsa. Scope: Python standard-library repository tooling; no applic
 - Avoid concurrent manual catalog edits. After process interruption, inspect active processes, catalog and generated files before removing a stale `.catalog.lock` or `.catalog.next`; never discard external work blindly.
 - Planned source directories may be absent. Active-service schema/domain checks require owner, real source/entrypoint paths and test commands. CI cannot infer undeclared services or semantic freshness.
 - Path guards reject POSIX and Windows roots/drives on either OS. Text I/O is UTF-8 with LF output. Missing `lastReviewedRevision` commits warn in a Git checkout; fetch missing history or refresh the record after review. Archives without history still validate.
+
+## Merge requirements
+
+- For tooling, tests, workflows and repository settings, update this skill and its [continuation](continuation.md). Include the iOS pair when changing both services. Check ownership against the target [catalog](../catalog.json).
+- Run `python3 scripts/check_skill_updates.py origin/main HEAD` against the actual PR base. Review the procedure and the evidence for accuracy. The check verifies a content change only.
+- Follow the [protection procedure](../../docs/repository-ruleset.md) before adding a stacked PR target or changing check names. Verify nine required results from GitHub Actions and GitGuardian, then review the effective branch rules. When a PR head also serves as a protected base, bring the latest workflow into the topmost writable branch. Run the skill comparison against each intended target, merge the child PR first, then wait for the new checks on the parent PR.
 
 ## Verification and delivery
 

@@ -137,9 +137,17 @@ private struct CRMCollectionPage<Row: View>: View {
             var params = query
             if allowLimit { params.append(.init(name: "limit", value: "50")) }
             if let after { params.append(.init(name: "cursor", value: after)) }
-            let page: RepPage<CRMValue> = try await api.request(path, query: params)
+            let page: RepPage<CRMValue>
+            if let route = RecentReads.Route(rawValue: path), route == .leads || route == .companies {
+                page = try await api.recent(route, query: params)
+            } else {
+                page = try await api.request(path, query: params)
+            }
             try Task.checkCancellation()
-            if let next = page.nextCursor, !seen.insert(next).inserted { throw RepIssue.badPage }
+            if let next = page.nextCursor, !seen.insert(next).inserted {
+                api.invalidateReads()
+                throw RepIssue.badPage
+            }
             var known = Set(items.map { $0["id"].string }.filter { !$0.isEmpty })
             items += page.items.filter { $0["id"].string.isEmpty || known.insert($0["id"].string).inserted }
             cursor = page.nextCursor
@@ -212,6 +220,24 @@ struct AssigneePicker: View {
 }
 
 extension RepFieldValue {
+    // A Product saved before web 2.17 can still arrive as a single string.
+    var selectedChoices: [String] {
+        switch self {
+        case .text(let value) where !value.isEmpty: [value]
+        case .selections(let values): values
+        default: []
+        }
+    }
+
+    func settingChoice(_ option: String, selected: Bool) -> Self {
+        var choices = selectedChoices.filter { $0 != option }
+        if selected {
+            guard choices.count < 30 else { return self }
+            choices.append(option)
+        }
+        return .selections(choices)
+    }
+
     var display: String {
         switch self {
         case .text(let value): value
@@ -253,21 +279,29 @@ struct CustomLeadInput: View {
                 ForEach(field.options, id: \.self) { Text($0).tag($0) }
             }.withCustomInstrumentationConfig(.useControlName("Choose custom option"), .doNotReportStateVariable)
         case "multiSelect":
-            DisclosureGroup(title) {
-                ForEach(field.options, id: \.self) { option in
+            TrackedDisclosure("Expand multiple choices") {
+                // Retired choices remain removable while selected.
+                ForEach(field.options + selections.filter { !field.options.contains($0) }, id: \.self) { option in
                     Toggle(
                         option,
                         isOn: Binding(
                             get: { selections.contains(option) },
                             set: { on in
-                                let previous = selections
-                                values[field.id] = .selections(
-                                    on ? previous.filter { $0 != option } + [option] : previous.filter { $0 != option })
+                                values[field.id] = (values[field.id] ?? .empty).settingChoice(option, selected: on)
                             }
                         ).trackingSelection("Change workspace field")
-                    ).withCustomInstrumentationConfig(.useControlName("Change custom selections"), .doNotReportStateVariable)
+                    ).disabled(selections.count >= 30 && !selections.contains(option))
+                        .withCustomInstrumentationConfig(.useControlName("Change custom selections"), .doNotReportStateVariable)
                 }
-            }.withCustomInstrumentationConfig(.useControlName("Change workspace field"), .doNotReportStateVariable)
+                if selections.count >= 30 { Text("Choose up to 30 options.").font(.footnote) }
+            } label: {
+                VStack(alignment: .leading) {
+                    Text(title)
+                    if !selections.isEmpty {
+                        Text(selections.joined(separator: ", ")).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
         default:
             TextField(title, text: input, axis: field.type == "textarea" ? .vertical : .horizontal).trackInputFocus(
                 "Focus workspace field input"
@@ -276,7 +310,6 @@ struct CustomLeadInput: View {
         }
     }
     private var selections: [String] {
-        if case .selections(let v) = values[field.id] { return v }
-        return []
+        values[field.id]?.selectedChoices ?? []
     }
 }

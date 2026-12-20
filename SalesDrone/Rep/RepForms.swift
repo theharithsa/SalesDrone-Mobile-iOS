@@ -247,6 +247,12 @@ struct EnquiryForm: View {
                         .textContentType(.emailAddress).autocorrectionDisabled().textInputAutocapitalization(.never)
                         .multilineTextAlignment(.trailing)
                 }
+            case "stage":
+                Picker(label(key, "Sales stage"), selection: $draft.stage.trackingSelection("Choose enquiry stage")) {
+                    ForEach(store.fields[key] ?? ["New"], id: \.self) { Text($0).tag($0) }
+                }.withCustomInstrumentationConfig(.useControlName("Choose enquiry stage"), .doNotReportStateVariable)
+            case "legacyStatus":
+                EnquiryStatusInput(title: label(key, "Enquiry status"), status: $draft.legacyStatus)
             case "source":
                 Picker(label(key, "Source"), selection: $draft.source.trackingSelection("Choose enquiry source")) {
                     ForEach(store.fields[key] ?? [], id: \.self) { Text($0) }
@@ -279,7 +285,7 @@ struct EnquiryForm: View {
     var body: some View {
         Form {
             let contact = ["name", "company", "phone", "email"]
-            let primary = ["source", "enquiryDate"]
+            let primary = ["source", "enquiryDate", "stage", "legacyStatus"]
             let additional = ["countryCode", "initialDiscussion", "location", "zone", "assignedToUid"]
             if let order = store.fieldConfig?.fieldOrder, !order.isEmpty {
                 ForEach(RepFields.ordered(contact + primary + additional + custom.map(\.id), by: order), id: \.self) { key in
@@ -308,6 +314,7 @@ struct EnquiryForm: View {
         .navigationTitle("New enquiry")
         .onAppear {
                 if draft.company.isEmpty { draft.company = company }
+            if let stages = store.fields["stage"], !stages.contains(draft.stage) { draft.stage = stages.first ?? "New" }
             if !((store.fields["source"] ?? []).contains(draft.source)) { draft.source = store.fields["source"]?.first ?? "" }
             if !((store.fields["countryCode"] ?? []).contains(draft.countryCode)) { draft.countryCode = store.fields["countryCode"]?.first ?? "+91" }
         }

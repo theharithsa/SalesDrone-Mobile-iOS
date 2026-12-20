@@ -90,7 +90,8 @@ struct WorkspaceSettingsEditor: View {
                 return current
             }
         ) { value in
-            SettingsDraft(kind: kind, original: value) { payload in
+            SettingsDraft(kind: kind, original: value, reload: { revision += 1 }) { payload in
+                guard kind == .mail || session.isAdmin else { throw WorkspaceIssue.offline }
                 if session.mode == .demo {
                     var saved = payload.fields
                     saved["version"] = .integer((Int(payload["expectedVersion"].string) ?? 1) + 1)
@@ -109,20 +110,27 @@ struct WorkspaceSettingsEditor: View {
 
 private struct SettingsDraft: View {
     let kind: WorkspaceSetting, original: CRMValue
+    let reload: () -> Void
     let save: (CRMValue) async throws -> Void
     @State private var values: [String: CRMValue]
     @State private var busy = false
     @State private var feedback: String?
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var rep: RepStore
-    init(kind: WorkspaceSetting, original: CRMValue, save: @escaping (CRMValue) async throws -> Void) {
+    init(kind: WorkspaceSetting, original: CRMValue, reload: @escaping () -> Void, save: @escaping (CRMValue) async throws -> Void) {
         self.kind = kind
         self.original = original
+        self.reload = reload
         self.save = save
         _values = State(initialValue: original.fields.filter { kind.keys.contains($0.key) })
     }
     var body: some View {
+        let pending = kind == .fields && original["choiceRename"]["status"].string == "Pending"
+        let dirty = values != original.fields.filter { kind.keys.contains($0.key) }
         Form {
+            if kind == .fields && session.isAdmin && session.mode == .live {
+                RenameChoiceSection(original: original, dirty: dirty, busy: $busy, reload: reload, save: save)
+            }
             ForEach(kind.keys, id: \.self) { key in
                 let binding = Binding<CRMValue>(get: { values[key] ?? .null }, set: { values[key] = $0 })
                 if key == "memberIds" {
@@ -146,9 +154,16 @@ private struct SettingsDraft: View {
                 } else {
                     SettingsValueInput(key: key, value: binding)
                 }
-            }
-            if kind == .research, original["indexingEnabled"].enabled, session.mode == .live {
-                CRMAction("Rebuild knowledge index", path: "/lead-assistant/index", payload: .object([:]), confirms: true)
+            }.disabled(pending)
+            if kind == .research, session.mode == .live {
+                Text("Enabling indexing processes workspace notes with the configured AI provider and may incur usage charges.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if session.can("assistant:query") {
+                    NavigationLink("Knowledge index") { KnowledgeIndex().trackDestination("View index status") }
+                        .withCustomInstrumentationConfig(.useControlName("View index status"), .doNotReportStateVariable)
+                } else if original["indexingEnabled"].enabled && session.can("members:write") {
+                    CRMAction("Rebuild knowledge index", path: "/lead-assistant/index", payload: .object([:]), confirms: true)
+                }
             }
             if let feedback { Text(feedback) }
             Button("Save changes") {
@@ -166,7 +181,7 @@ private struct SettingsDraft: View {
                     } catch { feedback = error.localizedDescription }
                 }
             }.withCustomInstrumentationConfig(.useControlName("Save changes"), .doNotReportStateVariable).disabled(
-                busy || values == original.fields.filter { kind.keys.contains($0.key) })
+                busy || pending || !dirty)
         }.disabled(busy)
     }
     private func choices(for key: String, binding: Binding<CRMValue>) -> some View {

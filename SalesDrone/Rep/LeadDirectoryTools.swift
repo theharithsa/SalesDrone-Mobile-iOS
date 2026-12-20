@@ -5,6 +5,13 @@ struct LeadCondition: Codable, Equatable {
     var field = "name"
     var op = "contains"
     var value = ""
+
+    static func queryItem(_ conditions: [Self]) throws -> URLQueryItem {
+        // Keep equivalent filters identical across screen updates, including the cache key.
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return .init(name: "filters", value: String(decoding: try encoder.encode(conditions), as: UTF8.self))
+    }
 }
 
 struct LeadCriteria: Equatable {
@@ -51,7 +58,7 @@ struct LeadCriteria: Equatable {
             value.precomposedStringWithCompatibilityMapping.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         }
         if !term.isEmpty
-            && !(searchField == "all" ? ["name", "company", "email", "phone", "location", "zone"] : [searchField]).flatMap({
+            && !(searchField == "all" ? ["name", "company", "email", "phone", "location", "zone", "source", "latestComment", "comments", "initialDiscussion"] + Array(record.customFields.keys) : [searchField]).flatMap({
                 Self.values(record, $0)
             }).contains(where: { norm($0).contains(norm(term)) })
         {
@@ -159,12 +166,16 @@ struct LeadConditionsForm: View {
                 Text(store.fieldConfig?.labels?[$0] ?? LeadCriteria.label($0)).tag($0)
             }
             ForEach(custom) { Text($0.label).tag($0.id) }
-        }.onValueChange(of: filter.field) { _ in draft.conditions[i].op = "contains" }.withCustomInstrumentationConfig(
+        }.onValueChange(of: filter.field) { _ in
+            guard draft.conditions.indices.contains(i) else { return }
+            draft.conditions[i].op = "contains"
+            draft.conditions[i].value = ""
+        }.withCustomInstrumentationConfig(
             .useControlName("Column"), .doNotReportStateVariable)
         Picker("Comparison", selection: $draft.conditions[i].op.trackingSelection("Comparison")) {
             ForEach(["contains", "equals", "startsWith", "empty", "notEmpty"], id: \.self) { Text(LeadCriteria.label($0)).tag($0) }
             if ["stage", "source", "company"].contains(filter.field)
-                || custom.contains(where: { $0.id == filter.field && $0.type == "select" })
+                || custom.contains(where: { $0.id == filter.field && ["select", "multiSelect"].contains($0.type) })
             {
                 Text("Exact match").tag("exact")
             }
@@ -175,7 +186,15 @@ struct LeadConditionsForm: View {
                 Text("After").tag("after")
             }
         }.withCustomInstrumentationConfig(.useControlName("Comparison"), .doNotReportStateVariable)
-        if !["empty", "notEmpty"].contains(filter.op) {
+        if filter.op == "exact", let field = custom.first(where: { $0.id == filter.field && !$0.options.isEmpty }) {
+            Picker("Value", selection: $draft.conditions[i].value.trackingSelection("Select filter choice")) {
+                Text("Choose").tag("")
+                ForEach(field.options, id: \.self) { Text($0).tag($0) }
+                if !filter.value.isEmpty && !field.options.contains(filter.value) {
+                    Text(filter.value).tag(filter.value)
+                }
+            }.withCustomInstrumentationConfig(.useControlName("Select filter choice"), .doNotReportStateVariable)
+        } else if !["empty", "notEmpty"].contains(filter.op) {
             TextField(["before", "after"].contains(filter.op) ? "YYYY-MM-DD" : "Value", text: $draft.conditions[i].value)
                 .trackInputFocus("Focus lead filter input")
         }
@@ -184,13 +203,15 @@ struct LeadConditionsForm: View {
 
 struct FilteredLeadsScreen: View {
     let field: String, value: String, title: String
+    @State private var revision = 0
     @EnvironmentObject private var store: RepStore
     var body: some View {
         let filter = LeadCondition(field: field, op: value.isEmpty ? "empty" : (field == "company" ? "exact" : "equals"), value: value)
         List {
             CRMCollection(
                 path: "/leads",
-                query: [.init(name: "filters", value: (try? String(decoding: JSONEncoder().encode([filter]), as: UTF8.self)) ?? "[]")],
+                query: [(try? LeadCondition.queryItem([filter])) ?? .init(name: "filters", value: "[]")],
+                revision: revision,
                 empty: "No matching leads",
                 demo: store.leads.filter { LeadCriteria(conditions: [filter]).matches($0) }.map {
                     .object(["id": .text($0.id), "name": .text($0.name), "company": .text($0.company)])
@@ -204,6 +225,11 @@ struct FilteredLeadsScreen: View {
                 }
             }
         }.navigationTitle(title)
+            .refreshable {
+                MobileTelemetry.action("Refresh grouped leads")
+                store.api?.invalidateReads()
+                revision += 1
+            }
     }
 }
 
@@ -212,11 +238,13 @@ struct CompaniesScreen: View {
     @EnvironmentObject private var session: AppSession
     @State private var search = ""
     @State private var company: String?
+    @State private var revision = 0
     var body: some View {
         let names = Set(store.leads.map(\.company).filter { !$0.isEmpty && $0.lowercased().hasPrefix(search.lowercased()) }).sorted()
         List {
             CRMCollection(
-                path: "/companies", query: search.isEmpty ? [] : [.init(name: "search", value: search)], empty: "No companies match",
+                path: "/companies", query: search.isEmpty ? [] : [.init(name: "search", value: search)],
+                revision: revision, empty: "No companies match",
                 demo: names.map { .object(["name": .text($0)]) }
             ) { row in
                 let name = row["name"].string
@@ -241,6 +269,11 @@ struct CompaniesScreen: View {
                 }
             }
         }.searchable(text: $search, prompt: "Company name").navigationTitle("Companies")
+            .refreshable {
+                MobileTelemetry.action("Refresh companies")
+                store.api?.invalidateReads()
+                revision += 1
+            }
             .sheet(isPresented: Binding(get: { company != nil }, set: { if !$0 { company = nil } })) {
                 NavigationStack { EnquiryForm(company: company ?? "") }
             }
