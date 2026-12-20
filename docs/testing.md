@@ -2,11 +2,15 @@
 
 Use the [supported Python version](../pyproject.toml) and a POSIX shell (Git Bash or WSL on Windows). The foundation scripts use the standard library. CI checks the minimum and latest stable Python on Windows and Linux, and runs pinned Ruff and actionlint.
 Git is needed for revision diagnostics and their tests. The required `foundation`
-check aggregates Linux and Windows jobs; both must pass. Each job runs with
-default-encoding warnings treated as errors.
+check needs the skill change, lint and all four platform jobs to succeed.
+Each platform treats default-encoding warnings as errors. See the
+[merge requirements](repository-ruleset.md) for packaging, GitGuardian and
+how to check a stacked PR against its own target.
 
 ```sh
 sh scripts/check.sh
+# For a committed PR, substitute its actual remote target.
+python3 scripts/check_skill_updates.py origin/main HEAD
 # Windows Git Bash, when Python is installed as python rather than python3:
 PYTHON=python sh scripts/check.sh
 # Strict encoding audit (use python instead of python3 on Windows):
