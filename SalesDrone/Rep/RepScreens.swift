@@ -10,7 +10,7 @@ struct RepRoot: View {
             switch tab {
             case .today: TodayScreen()
             case .leads:
-                if session.bookMode { BookScreen() } else { DirectoryScreen() }
+                DirectoryScreen(book: session.bookMode)
             case .search: SearchScreen()
             case .tasks: TasksScreen()
             default: EmptyView()
@@ -41,7 +41,7 @@ struct RepDestination: View {
     var body: some View {
         switch route {
         case .lead(let id): LeadScreen(id:id)
-        case .book: BookScreen()
+        case .book: DirectoryScreen(book: true)
         case .files(let id): LeadFilesScreen(id:id)
         case .journey(let id): JourneyScreen(id:id)
         case .unavailable: RepUnavailable()
@@ -103,7 +103,9 @@ private struct LeadRow: View {
             RepMonogram(name: name)
             VStack(alignment:.leading,spacing:4) {
                 Text(name).font(.headline)
-                if !lead.company.isEmpty { Text(lead.company).font(.subheadline).foregroundStyle(.secondary) }
+                if store.fieldConfig?.hiddenFields?.contains("company") != true && !lead.company.isEmpty {
+                    Text(lead.company).font(.subheadline).foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength:4)
             Text(lead.stage).font(.caption).foregroundStyle(.secondary)
@@ -168,11 +170,14 @@ private struct TodayScreen: View {
             VStack(alignment:.leading,spacing:0) {
                 Text(Date.now,format:.dateTime.weekday(.wide).day().month(.wide))
                     .font(.subheadline).foregroundStyle(.secondary).padding(.bottom,16)
+                WorkspaceDashboard(.today).padding(.bottom, 24)
                 if let (task,lead) = nextCall {
                     Button {
                         MobileTelemetry.action("Open next call")
                         nav.push(.lead(lead.id))
-                    } label: { CallSlip(task:task,lead:lead) }
+                    } label: {
+                        CallSlip(task: task, lead: lead)
+                    }.withCustomInstrumentationConfig(.useControlName("Select lead directory"), .doNotReportStateVariable)
                         .buttonStyle(.plain).accessibilityIdentifier("today.nextCall").withCustomInstrumentationConfig(.useControlName("Open next call"))
                 }
                 HStack(alignment:.firstTextBaseline) {
@@ -214,10 +219,6 @@ private struct TodayScreen: View {
                     } label: { LeadRow(lead:lead).contentShape(Rectangle()) }.buttonStyle(.plain).withCustomInstrumentationConfig(.useControlName("Open recent lead"))
                     Divider()
                 }
-                Button("Workspace insights") {
-                    MobileTelemetry.action("Workspace insights")
-                    nav.push(.insights)
-                }.padding(.vertical,15).withCustomInstrumentationConfig(.useControlName("Workspace insights"))
             }.padding(.horizontal,20).padding(.bottom,16)
         }
         .navigationTitle("Today")
@@ -229,7 +230,9 @@ private struct TodayScreen: View {
             ToolbarItem { Button {
                 MobileTelemetry.action("Account settings")
                 nav.push(.settings)
-            } label: { AccountAvatar(size: 28) }
+                } label: {
+                    AccountAvatar(size: 28)
+                }.withCustomInstrumentationConfig(.useControlName("Select lead directory"), .doNotReportStateVariable)
             .accessibilityLabel("Account settings")
             .withCustomInstrumentationConfig(.useControlName("Account settings")) }
         }
@@ -237,30 +240,41 @@ private struct TodayScreen: View {
 }
 
 private struct DirectoryScreen: View {
+    let book: Bool
     @EnvironmentObject private var store: RepStore
     @EnvironmentObject private var nav: AppNavigation
     @EnvironmentObject private var session: AppSession
     @State private var stage = ""
+    @State private var criteria = LeadCriteria()
+    @State private var advanced = false
     @State private var mine = false
     @State private var error: String?
     private struct Filter: Equatable {
         let stage: String
         let assignedTo: String?
+        let criteria: LeadCriteria
         let leadRevision: UInt64
 
-        var isActive: Bool { !stage.isEmpty || assignedTo != nil }
+        var isActive: Bool { !stage.isEmpty || assignedTo != nil || criteria.active }
         var summary: String {
-            [stage, assignedTo == nil ? "" : "Assigned to me"].filter { !$0.isEmpty }.joined(separator: " · ")
+            [stage, assignedTo == nil ? "" : "Assigned to me", criteria.active ? "Advanced filters" : ""].filter { !$0.isEmpty }.joined(
+                separator: " · ")
         }
     }
     private var filter: Filter {
-        Filter(stage: stage, assignedTo: mine ? session.uid : nil, leadRevision: store.leadRevision)
+        Filter(stage: stage, assignedTo: mine ? session.uid : nil, criteria: criteria, leadRevision: store.leadRevision)
     }
     private struct FilterFailure { let message: String; let cursor: String? }
     @State private var resultFilter: Filter?
     @State private var result: RepPage<RepLead>?
     @State private var requestID: UUID?
     @State private var filterError: FilterFailure?
+    @State private var scores: [String: DirectoryScore] = [:]
+    private var scoreRequest: DirectoryScore.Request? {
+        guard session.mode == .live, session.profile?.member?.leadFeatureAccess?.intelligence == true,
+            nav.tab == .leads, nav.paths[.leads]?.isEmpty != false || nav.paths[.leads]?.last == .book, let uid = session.uid else { return nil }
+        return .init(uid: uid, leads: visible.map { .init(id: $0.id, version: $0.version) })
+    }
     private var currentPage: RepPage<RepLead>? { resultFilter == filter ? result : nil }
     private var visible: [RepLead] { filter.isActive ? currentPage?.items ?? [] : store.leads }
 
@@ -279,7 +293,8 @@ private struct DirectoryScreen: View {
         filterError = nil
         defer { if requestID == id { requestID = nil } }
         do {
-            let page = try await store.search("", cursor: cursor, stage: requested.stage, assignedTo: requested.assignedTo)
+            let page = try await store.search(
+                "", cursor: cursor, stage: requested.stage, assignedTo: requested.assignedTo, criteria: requested.criteria)
             guard !Task.isCancelled, requestID == id, filter == requested else { return }
             if let cursor {
                 guard page.nextCursor != cursor else { throw RepIssue.badPage }
@@ -299,20 +314,47 @@ private struct DirectoryScreen: View {
     var body: some View {
         List {
             Section {
-                ForEach(visible) { lead in
-                    HStack(spacing: 4) {
-                        Button {
-                            MobileTelemetry.action("Open lead")
-                            nav.push(.lead(lead.id))
-                        } label: {
-                            LeadRow(lead: lead).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("leads.open")
-                        .withCustomInstrumentationConfig(.useControlName("Open lead"))
+                if book {
+                    BookScreen(leads: visible, scores: scores)
+                } else {
+                    ForEach(visible) { lead in
+                        HStack(spacing: 4) {
+                            Button {
+                                MobileTelemetry.action("Open lead")
+                                nav.push(.lead(lead.id))
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    LeadRow(lead: lead)
+                                    if let summary = scores[lead.id]?.summary(version: lead.version) {
+                                        Text(summary).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }.contentShape(Rectangle())
+                            }.withCustomInstrumentationConfig(.useControlName("Select lead directory"), .doNotReportStateVariable)
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("leads.open")
+                            .withCustomInstrumentationConfig(.useControlName("Open lead"))
 
-                        LeadCallButton(lead: lead, contacts: store.phoneContacts(for: lead),
-                                       identifier: "leads.call", error: $error)
+                            LeadCallButton(lead: lead, contacts: store.phoneContacts(for: lead),
+                                           identifier: "leads.call", error: $error)
+                        }
+                        .contextMenu {
+                            if session.can("leads:edit") {
+                                Menu("Change sales stage") {
+                                    ForEach(store.fields["stage"] ?? [], id: \.self) { stage in
+                                        Button(stage) {
+                                            MobileTelemetry.action("Select lead directory")
+                                            Task {
+                                                do {
+                                                    try await store.loadDetail(lead.id); var updated = lead; updated.stage = stage;
+                                                    try await store.editLead(lead, to: updated)
+                                                } catch { self.error = error.localizedDescription }
+                                            }
+                                        }.withCustomInstrumentationConfig(
+                                            .useControlName("Select lead directory"), .doNotReportStateVariable)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 if filter.isActive, resultFilter != filter || requestID != nil {
@@ -344,17 +386,32 @@ private struct DirectoryScreen: View {
                         .accessibilityIdentifier("leads.filterSummary")
                     Spacer()
                     if !filter.isActive || currentPage != nil {
-                        Text(visible.count == 1 ? "1 lead" : "\(visible.count) leads")
+                        if !filter.isActive, let total = store.dashboard?.coverage.totalLeads, total > visible.count {
+                            Text("\(visible.count) of \(total) leads")
+                        } else { Text(visible.count == 1 ? "1 lead" : "\(visible.count) leads") }
                     }
                 }.textCase(nil)
             }
             Section {
-                NavigationLink("Book mode",value:AppRoute.book)
-                if session.canExport { NavigationLink("Export leads",value:AppRoute.report) }
+                if store.fieldConfig?.hiddenFields?.contains("company") != true {
+                    NavigationLink("Companies", value: AppRoute.companies)
+                }
+                if session.can("leads:edit") {
+                    NavigationLink("Batch edit leads") { BatchLeadEditor(leads: visible) }.withCustomInstrumentationConfig(
+                        .useControlName("Batch edit leads"), .doNotReportStateVariable)
+                }
+                if !book { NavigationLink("Book mode",value:AppRoute.book) }
+                if session.canExport {
+                    NavigationLink("Export leads") {
+                        WorkspaceReport(directory: criteria, initialStage: stage, mine: mine ? session.uid : nil)
+                    }.withCustomInstrumentationConfig(.useControlName("Export leads"), .doNotReportStateVariable)
+                }
             }
         }
-        .listStyle(.plain).navigationTitle("Leads")
+        .listStyle(.plain).navigationTitle(book ? "Book mode" : "Leads")
+        .sheet(isPresented: $advanced) { NavigationStack { LeadConditionsForm(applied: $criteria, limit: mine ? 15 : 16) } }
         .task(id:filter) { await load(filter:filter) }
+        .directoryScores(scoreRequest, scores: $scores)
         .refreshable {
             MobileTelemetry.action("Refresh lead directory")
             let requested = filter
@@ -369,13 +426,20 @@ private struct DirectoryScreen: View {
                         Text("All stages").tag("")
                         ForEach(store.fields["stage"] ?? [],id:\.self) { Text($0).tag($0) }
                     }.withCustomInstrumentationConfig(.useControlName("Sales stage"), .doNotReportStateVariable)
-                    Toggle("Assigned to me",isOn:$mine.trackingSelection("Assigned to me")).withCustomInstrumentationConfig(.useControlName("Assigned to me"), .doNotReportStateVariable)
-                        .disabled(session.uid == nil)
+                    Toggle("Assigned to me", isOn: $mine.trackingSelection("Assigned to me")).disabled(
+                        session.uid == nil || (!mine && criteria.conditions.count >= 16)
+                    )
+                    .withCustomInstrumentationConfig(.useControlName("Assigned to me"), .doNotReportStateVariable)
+                    Button("Advanced filters") {
+                        MobileTelemetry.action("Advanced filters")
+                        advanced = true
+                    }.withCustomInstrumentationConfig(.useControlName("Advanced filters"), .doNotReportStateVariable)
                     if filter.isActive {
                         Button("Clear filters") {
                             MobileTelemetry.action("Clear lead filters")
                             stage = ""
                             mine = false
+                            criteria = .init()
                         }.accessibilityIdentifier("leads.clearFilters").withCustomInstrumentationConfig(.useControlName("Clear lead filters"))
                     }
                 } label: {
@@ -408,6 +472,7 @@ private struct SearchScreen: View {
     private var query: String { nav.query.trimmingCharacters(in:.whitespacesAndNewlines) }
     var body: some View {
         List {
+            if query.isEmpty { QuickNavigationButton() }
             Section(query.isEmpty ? "Recently opened" : "Matching leads") {
                 ForEach(query.isEmpty ? store.leads : (queried == query ? result : [])) { lead in
                     NavigationLink(value:AppRoute.lead(lead.id)) { LeadRow(lead:lead) }
@@ -443,7 +508,7 @@ private struct SearchScreen: View {
             self.cursor = page.nextCursor
             queried = text
         } catch {
-            if !Task.isCancelled && query == text { self.error = error.localizedDescription }
+            if !Task.isCancelled && !(error is CancellationError) && query == text { self.error = error.localizedDescription }
         }
     }
 }
@@ -501,12 +566,19 @@ private struct TasksScreen: View {
                                 } label: { Label("Complete \(task.title)", systemImage: "circle") }.labelStyle(.iconOnly).buttonStyle(.borderless).withCustomInstrumentationConfig(.useControlName("Complete task"))
                             } else { Image(systemName:task.state == "Completed" ? "checkmark.circle.fill" : "circle").foregroundStyle(.secondary) }
                             VStack(alignment:.leading,spacing:5) {
-                                Text(task.title).font(.body.weight(.semibold))
+                                NavigationLink {
+                                    TaskDetailView(task: task)
+                                } label: {
+                                    Text(task.title).font(.body.weight(.semibold))
+                                }.withCustomInstrumentationConfig(.useControlName("Open lead directory"), .doNotReportStateVariable)
                                 if let id = task.leadId {
-                                    Button(store.lead(id).map { store.displayName(for: $0) } ?? task.lead?.name ?? "Open lead") {
+                                    let title = store.lead(id).map { store.displayName(for: $0) } ?? task.lead?.name ?? "Open lead"
+                                    Button(title) {
                                         MobileTelemetry.action("Open task lead")
                                         nav.push(.lead(id))
-                                    }
+                                    }.withCustomInstrumentationConfig(
+                                        .useControlName("Select lead directory"), .doNotReportStateVariable
+                                    )
                                         .font(.subheadline).buttonStyle(.borderless).withCustomInstrumentationConfig(.useControlName("Open task lead"))
                                 } else { Label("Private reminder",systemImage:"lock").font(.caption).foregroundStyle(.secondary) }
                             }

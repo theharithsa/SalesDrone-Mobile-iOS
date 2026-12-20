@@ -33,18 +33,25 @@ enum AppTab: CaseIterable, Hashable {
 }
 
 enum AppRoute: Hashable {
-    case lead(String), book, files(String), journey(String), unavailable
+    case task(String), lead(String), book, files(String), journey(String), unavailable
+    case companies, filteredLeads(field: String, value: String, title: String)
+    case people, email
     case settings, appearance, followUpPreferences, about
     case insights, assistant, hygiene, team, imports, report, archives, admin
 
     // Value-based NavigationLinks are skipped by the SwiftUI instrumentor. Keep IDs out of names.
     var selectionAction: StaticString {
         switch self {
+        case .task: "Open task details"
+        case .companies: "Open companies"
+        case .filteredLeads: "Open filtered leads"
         case .lead: "Open lead"
         case .book: "Open lead book"
         case .files: "Open lead files"
         case .journey: "Open lead journey"
         case .unavailable: "Open unavailable lead"
+        case .people: "Open people and permissions"
+        case .email: "Open Email Beta"
         case .settings: "Open account settings"
         case .appearance: "Open appearance settings"
         case .followUpPreferences: "Open follow-up preferences"
@@ -71,6 +78,7 @@ enum AppSheet: Identifiable, Hashable {
     @Published var paths: [AppTab: [AppRoute]] = [:]
     @Published var sheet: AppSheet?
     @Published var query = ""
+    @Published var showingNavigation = false
 
     func select(_ destination: AppTab) { tab = destination }
     func push(_ route: AppRoute) { paths[tab, default: []].append(route) }

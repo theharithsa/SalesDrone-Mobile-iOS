@@ -4,15 +4,18 @@ import SwiftUI
 private struct AssistantThread: Decodable, Identifiable {
     let id: String
     let updatedAt: String?
+    var version: Int? = nil
 }
 
 private struct AssistantMessage: Decodable, Identifiable {
     struct Answer: Decodable {
         struct Source: Decodable { let leadId, name, text: String? }
-        let text: String
+        let text: String?
         let sources: [Source]?
+        var parts: [CRMValue]? = nil
     }
     let id, status: String
+    var version: Int? = nil
     let question: String?
     let answer: Answer?
 }
@@ -24,6 +27,9 @@ struct WorkspaceAssistant: View {
     @State private var messages: [AssistantMessage] = []
     @State private var question = ""
     @State private var sending = false
+    @State private var older: String?
+    @State private var loadingOlder = false
+    @State private var historyRevision = 0
     @State private var showHistory = false
     @State private var error: String?
     @State private var conversationKey = UUID()
@@ -36,6 +42,13 @@ struct WorkspaceAssistant: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
+                    if let older, let thread {
+                        Button("Load earlier messages") {
+                            MobileTelemetry.action("Load earlier messages")
+                            Task { await loadOlder(thread, older) }
+                        }.withCustomInstrumentationConfig(.useControlName("Load earlier messages"), .doNotReportStateVariable).disabled(
+                            loadingOlder)
+                    }
                     if messages.isEmpty {
                         if session.mode == .demo {
                             message(demoAnswer("How many of my leads are qualified?"))
@@ -58,7 +71,9 @@ struct WorkspaceAssistant: View {
                 Button {
                     MobileTelemetry.action("Send")
                     Task { await send() }
-                } label: { Label("Send", systemImage: "arrow.up.circle.fill") }
+                } label: {
+                    Label("Send", systemImage: "arrow.up.circle.fill")
+                }.withCustomInstrumentationConfig(.useControlName("Select research"), .doNotReportStateVariable)
                     .labelStyle(.iconOnly).disabled(sending || pending != nil || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).withCustomInstrumentationConfig(.useControlName("Send"))
             }
             .padding(.horizontal, 16).padding(.vertical, 12).background(.thinMaterial, in: Capsule())
@@ -80,7 +95,8 @@ struct WorkspaceAssistant: View {
         .sheet(isPresented: $showHistory) {
             NavigationStack {
                 List {
-                    WorkspacePages(path: "/lead-assistant/conversations", empty: "No conversations yet.") { (item: AssistantThread) in
+                    WorkspacePages(path: "/lead-assistant/conversations", revision: historyRevision, empty: "No conversations yet.") {
+                        (item: AssistantThread) in
                         Button {
                             MobileTelemetry.action("Open conversation")
                             showHistory = false
@@ -90,6 +106,14 @@ struct WorkspaceAssistant: View {
                             if let date = workspaceDate(item.updatedAt) { Text(date.formatted(date: .abbreviated, time: .shortened)) }
                             else { Text("Conversation") }
                         }.withCustomInstrumentationConfig(.useControlName("Open conversation"))
+                        if let version = item.version {
+                            CRMAction(
+                                "Delete conversation", path: "/lead-assistant/conversations/" + item.id, method: "DELETE",
+                                payload: .object(["expectedVersion": .integer(version)]), confirms: true
+                            ) { _ in
+                                if thread == item.id { reset() }; historyRevision += 1
+                            }
+                        }
                     }
                 }.navigationTitle("History")
                 .toolbar { Button("Done") {
@@ -104,6 +128,7 @@ struct WorkspaceAssistant: View {
                 let page: WorkspacePage<AssistantMessage> = try await api.request("/lead-assistant/conversations/\(id)/messages")
                 try Task.checkCancellation()
                 guard thread == id else { return }
+                older = page.nextCursor
                 messages = Array(page.items.reversed())
                 pending = messages.last(where: { $0.status == "Pending" })?.id
             } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
@@ -142,19 +167,44 @@ struct WorkspaceAssistant: View {
             }
             Label("Lead Assistant", systemImage: "text.bubble").font(.subheadline.weight(.semibold))
             if let answer = item.answer {
-                Text(answer.text).textSelection(.enabled)
+                if let text = answer.text, !text.isEmpty { Text(text).textSelection(.enabled) }
+                if session.mode == .live {
+                    ForEach(Array((answer.parts ?? []).enumerated()), id: \.offset) { part in
+                        Text(part.element["text"].string)
+                        NavigationLink("Matching leads") {
+                            ResearchLeadList(
+                                path: "/lead-assistant/requests/" + item.id + "/leads",
+                                query: [.init(name: "part", value: String(part.offset))])
+                        }.withCustomInstrumentationConfig(.useControlName("Matching leads"), .doNotReportStateVariable)
+                    }
+                    if answer.parts == nil {
+                        NavigationLink("Matching leads") { ResearchLeadList(path: "/lead-assistant/requests/" + item.id + "/leads") }
+                            .withCustomInstrumentationConfig(.useControlName("Matching leads"), .doNotReportStateVariable)
+                    }
+                }
                 if let sources = answer.sources, !sources.isEmpty {
                     TrackedDisclosure("Toggle assistant sources", title: Text("Sources")) {
                         ForEach(Array(sources.enumerated()), id: \.offset) { entry in
                             let source = entry.element
                             if let id = source.leadId {
-                                NavigationLink(value: AppRoute.lead(id)) { Text(source.name ?? "Open lead") }
+                                WorkspaceDirectoryLink(route: .lead(id)) { Text(source.name ?? "Open lead") }
                                     .padding(.vertical, 4)
                             } else if let text = source.text { Text(text).font(.footnote) }
                         }
                     }
                 }
             } else if item.status == "Pending" {
+                if let version = item.version {
+                    CRMAction(
+                        "Stop question", path: "/lead-assistant/requests/" + item.id + "/cancel",
+                        payload: .object(["expectedVersion": .integer(version)]), keyed: false
+                    ) { _ in
+                        pending = nil
+                        if let ix = messages.firstIndex(where: { $0.id == item.id }) {
+                            messages[ix] = .init(id: item.id, status: "Cancelled", question: item.question, answer: nil)
+                        }
+                    }
+                }
                 if pending == item.id { ProgressView("Preparing answer…") }
                 else { Button("Check answer") {
                     MobileTelemetry.action("Check answer")
@@ -173,7 +223,21 @@ struct WorkspaceAssistant: View {
         return .init(id: UUID().uuidString, status: "Completed", question: input, answer: .init(text: text, sources: sources))
     }
 
+    private func loadOlder(_ id: String, _ cursor: String) async {
+        guard !loadingOlder, let api = session.api else { return }; loadingOlder = true; defer { loadingOlder = false }
+        do {
+            let page: RepPage<AssistantMessage> = try await api.request(
+                "/lead-assistant/conversations/" + id + "/messages", query: [.init(name: "cursor", value: cursor)])
+            guard thread == id, older == cursor, !Task.isCancelled else { return }
+            guard cursor != page.nextCursor else { throw RepIssue.badPage }
+            let known = Set(messages.map(\.id));
+            messages.insert(contentsOf: page.items.reversed().filter { !known.contains($0.id) }, at: 0)
+            older = page.nextCursor
+        } catch { if thread == id { self.error = error.localizedDescription } }
+    }
+
     private func reset() {
+        older = nil
         active = UUID(); thread = nil; pending = nil; messages = []; question = ""; error = nil
         conversationKey = UUID(); questionKey = UUID(); sentDraft = ""
     }
@@ -209,6 +273,9 @@ private struct HygieneScan: Decodable, Identifiable {
     let id, status: String
     let createdAt: String?
     let scanned, findings: Int?
+    var version: Int? = nil
+    var summary: CRMValue? = nil
+    var summaryStatus: String? = nil
 }
 
 private struct HygieneFinding: Decodable, Identifiable {
@@ -244,11 +311,15 @@ struct WorkspaceHygiene: View {
                 Section("Findings") {
                     let missing = rep.leads.filter { $0.phone.isEmpty || $0.needsReview }
                     TrackedDisclosure("Toggle missing lead details", title: Text("Missing details · \(missing.count)")) {
-                        ForEach(missing) { lead in NavigationLink(lead.name, value: AppRoute.lead(lead.id)) }
+                        ForEach(missing) { lead in
+                            WorkspaceDirectoryLink(route: .lead(lead.id)) { Text(lead.name) }
+                        }
                     }
                     let duplicate = Dictionary(grouping: rep.leads.filter { !$0.phone.isEmpty }, by: { $0.phone.filter(\.isNumber) }).values.filter { $0.count > 1 }
                     TrackedDisclosure("Toggle duplicate lead details", title: Text("Shared phone number · \(duplicate.count)")) {
-                        ForEach(duplicate.flatMap { $0 }) { lead in NavigationLink(lead.name, value: AppRoute.lead(lead.id)) }
+                        ForEach(duplicate.flatMap { $0 }) { lead in
+                            WorkspaceDirectoryLink(route: .lead(lead.id)) { Text(lead.name) }
+                        }
                     }
                 }
             }
@@ -268,11 +339,43 @@ struct WorkspaceHygiene: View {
                             List {
                                 Section {
                                     LabeledContent("Status", value: scan.status)
+                                    if let version = scan.version {
+                                        if session.isAdmin {
+                                            CRMAction(
+                                                "Delete report", path: "/lead-hygiene/scans/" + scan.id, method: "DELETE",
+                                                payload: .object(["expectedVersion": .integer(version)]), confirms: true
+                                            ) { _ in revision += 1 }
+                                        }
+                                        if session.can("hygiene:ai"), scan.status == "Completed" {
+                                            CRMAction(
+                                                "Explain findings", path: "/lead-hygiene/scans/" + scan.id + "/summary",
+                                                payload: .object(["expectedVersion": .integer(version)])
+                                            ) { _ in revision += 1 }
+                                            if let status = scan.summaryStatus { Text(status) }
+                                            ForEach(scan.summary?["themes"].entries ?? [], id: \.self) { theme in
+                                                Text(theme["label"].string)
+                                                ForEach(theme["evidence"].entries, id: \.self) { item in
+                                                    Text(item["quote"].string)
+                                                }
+                                            }
+                                            Button("Refresh report") {
+                                                MobileTelemetry.action("Refresh report")
+                                                revision += 1
+                                            }.withCustomInstrumentationConfig(
+                                                .useControlName("Refresh report"), .doNotReportStateVariable)
+                                        }
+                                    }
                                     if let scanned = scan.scanned { LabeledContent("Leads checked", value: String(scanned)) }
                                 }
                                 if scan.status == "Completed" { Section("Findings") {
                                     WorkspacePages(path: "/lead-hygiene/scans/\(scan.id)/findings", empty: "No findings.") { (item: HygieneFinding) in
-                                        LabeledContent(item.title, value: String(item.count))
+                                            NavigationLink {
+                                                ResearchLeadList(
+                                                    path: "/lead-hygiene/scans/" + scan.id + "/findings/" + item.id + "/leads")
+                                            } label: {
+                                                LabeledContent(item.title, value: String(item.count))
+                                            }.withCustomInstrumentationConfig(
+                                                .useControlName("Open research"), .doNotReportStateVariable)
                                         if let issues = item.issues { ForEach(issues, id: \.self) { Text($0).font(.footnote) } }
                                     }
                                 } }
@@ -282,7 +385,7 @@ struct WorkspaceHygiene: View {
                                 Text(scan.status).font(.headline)
                                 if let date = workspaceDate(scan.createdAt) { Text(date.formatted()).font(.footnote).foregroundStyle(.secondary) }
                             }
-                        }
+                        }.withCustomInstrumentationConfig(.useControlName("Open research"), .doNotReportStateVariable)
                     }
                 }
             }
@@ -305,5 +408,17 @@ struct WorkspaceHygiene: View {
             let _: HygieneScan = try await api.request("/lead-hygiene/scans", method: "POST", body: ["includeArchived": includeArchived], idempotencyKey: scanKey)
             scanKey = UUID(); revision += 1
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+struct ResearchLeadList: View {
+    let path: String
+    var query: [URLQueryItem] = []
+    var body: some View {
+        List {
+            CRMCollection(path: path, query: query, empty: "No matching leads") { lead in
+                WorkspaceDirectoryLink(route: .lead(lead["id"].string.nonempty ?? lead["leadId"].string)) { Text(lead["name"].string.nonempty ?? "Open lead") }
+            }
+        }.navigationTitle("Matching leads")
     }
 }

@@ -57,6 +57,7 @@ private final class LeadFilterStub: URLProtocol {
         var body = #"{"items":[]}"#
         var status = 200
         switch url.path {
+        case "/api/v1/dashboard": body = dashboardFixtureJSON
         case "/api/v1/tasks": break
         case "/api/v1/field-options": body = #"{"values":{"stage":["Proposal + review"]}}"#
         case "/api/v1/leads":

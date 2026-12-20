@@ -10,6 +10,7 @@ final class LeadEditingUITests: XCTestCase {
         let demo = app.buttons["signin.demo"]
         if demo.waitForExistence(timeout: 2) { demo.tap() }
         let nextCall = app.buttons["today.nextCall"]
+        app.scrollTo(nextCall)
         XCTAssertTrue(nextCall.waitForExistence(timeout: 8))
         nextCall.tap()
 
@@ -33,11 +34,11 @@ final class LeadEditingUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
 
-        let workspace = app.destinationTab("Workspace")
+        let workspace = app.revealTab("Workspace")
         XCTAssertTrue(workspace.waitForExistence(timeout: 5))
         workspace.tap()
         let archives = app.buttons["Archives"]
-        if !archives.isHittable { app.swipeUp() }
+        app.scrollTo(archives)
         archives.tap()
         let actions = app.buttons["Actions for Anika Rao"]
         XCTAssertTrue(actions.waitForExistence(timeout: 5))
@@ -46,7 +47,7 @@ final class LeadEditingUITests: XCTestCase {
         app.buttons["Restore Anika Rao"].tap()
         XCTAssertTrue(actions.waitForNonExistence(timeout: 5))
 
-        app.destinationTab("Search").tap()
+        app.revealTab("Search").tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()

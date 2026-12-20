@@ -8,6 +8,8 @@ The app enables usage monitoring on launch unless the user previously turned it 
 
 ## API attempts and business events
 
+Build 11 adds bounded operations for the lead directory, personal activity, validation errors, registered devices and index progress. The names are `lead.scores.list`, `activity.summary`, `import.errors.list`, `device.list`, `device.test` and `research.index.status`. Choice renames and import field setup reuse `fields.update`. Check the API response separately from any later background migration, notification receipt or email delivery. Exclude lead IDs, search parameters, file names, choice names, addresses, message text and notification tokens from action names and event attributes.
+
 The mobile event type is `salesdrone.ios.operation.response`. It records a client-observed HTTP response for selected operations, including workspace access, mutations, and dashboard or export requests. The [API telemetry implementation](../SalesDrone/Integration/MobileAPITelemetry.swift) owns the operation names, redacts HTTP URLs and uses the SDK’s W3C context. The backend owns committed outcomes. A retry can produce another response for the same logical write. Use the backend’s committed event ID to count business transactions. [Backend signal contract](https://github.com/theharithsa/SalesDrone/blob/2a2cc624a6861ff7068d78e8aab5ad9b1eb7f721/docs/observability.md)
 
 | Field | Meaning |
@@ -56,6 +58,10 @@ fetch bizevents, from: -15m
 ```
 
 Record the query window, build, safe operation, matching trace and span IDs, and the observed interaction or action. Keep local simulator evidence, beacon acceptance, searchable Grail events and verified trace links as distinct receipts. [dt-obs evidence guidance](../.agents/skills/dt-obs/references/verification.md)
+
+## Build 9 workspace signals
+
+The native client classifies company lookup, batch updates, email, reminder corrections, imports, team and admin requests by route template. The client response carries the attempt's trace ID. Dynamic identifiers, field values, email content, push tokens and personal access tokens stay out of the event. The simulator interaction audit inspects the instrumented Swift and the app's explicit route binding. Tenant delivery for these new flows is a separate signed-device check. [Operation definitions](../SalesDrone/Integration/MobileAPITelemetry.swift) · [Interaction audit](../scripts/check-ios-interactions.py)
 
 ## Verified in the tenant
 

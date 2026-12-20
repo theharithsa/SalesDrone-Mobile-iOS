@@ -15,6 +15,7 @@ final class RepRefreshTests: XCTestCase {
         await fixture.store.refresh()
         XCTAssertNil(fixture.store.loadError)
         XCTAssertEqual(fixture.store.leads.map(\.name), ["Updated lead"])
+        XCTAssertEqual(fixture.store.dashboard?.coverage.totalLeads, 1300)
     }
 
     func testTransportCancellationKeepsLastWorkspaceAndAllowsNextRefresh() async {
@@ -54,7 +55,7 @@ final class RepRefreshTests: XCTestCase {
         await firstPull.value
         await secondPull.value
 
-        XCTAssertEqual(gate.requestCount, 3, "Leads, tasks, and field options should each be requested once")
+        XCTAssertEqual(gate.requestCount, 4, "Leads, tasks, dashboard, and field options should each be requested once")
         XCTAssertEqual(fixture.store.leads.map(\.name), ["Updated lead"])
         XCTAssertNil(fixture.store.loadError)
         XCTAssertFalse(fixture.store.loading)
@@ -97,12 +98,17 @@ final class RepRefreshTests: XCTestCase {
 @MainActor
 final class RefreshFixture {
     var response = "initial"
+    var sessionValid = true
+    private(set) var requests = 0
     let store = RepStore()
     var gate: AuthorizationGate?
     lazy var api: SalesDroneAPI = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RefreshResponseProtocol.self]
-        return SalesDroneAPI(baseURL: URL(string: "https://refresh.example/api/v1")!, configuration: configuration) { [unowned self] _ in
+        return SalesDroneAPI(baseURL: URL(string: "https://refresh.example/api/v1")!, configuration: configuration, validateSession: { [unowned self] in
+            guard sessionValid else { throw APIError(status: 401, code: "SIGNED_OUT", message: "Signed out") }
+        }) { [unowned self] _ in
+            requests += 1
             await gate?.wait()
             return .init(idToken: response, appCheckToken: "fixture")
         }
@@ -149,11 +155,15 @@ private final class RefreshResponseProtocol: URLProtocol {
             case "Bearer offline":
                 client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
                 return
+            case "Bearer malformed":
+                body = "invalid"
             case "Bearer updated":
                 body = #"{"items":[{"id":"lead","name":"Updated lead","stage":"New","version":2}]}"#
             default:
                 body = #"{"items":[{"id":"lead","name":"Cached lead","stage":"New","version":1}]}"#
             }
+        case "companies": body = #"{"items":[{"name":"Studio"}]}"#
+        case "dashboard": body = dashboardFixtureJSON
         case "tasks": body = #"{"items":[]}"#
         case "field-options": body = #"{"values":{}}"#
         default:

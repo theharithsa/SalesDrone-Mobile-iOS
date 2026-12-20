@@ -1,6 +1,25 @@
 import XCTest
 
 extension XCUIApplication {
+    func scrollTo(_ element: XCUIElement) {
+        for _ in 0..<7 {
+            if element.exists && element.isHittable && element.frame.midY < frame.maxY - 80 { return }
+            swipeUp()
+        }
+    }
+
+    func revealTab(_ title: String) -> XCUIElement {
+        let tab = destinationTab(title)
+        if tab.isHittable { return tab }
+        let selected = tabBars.firstMatch.buttons.matching(NSPredicate(format: "isSelected == YES")).firstMatch
+        if selected.isHittable { selected.tap() }
+        if !tab.isHittable {
+            let content = scrollViews.firstMatch
+            if content.isHittable { content.swipeDown() } else { swipeDown() }
+        }
+        return tab
+    }
+
     // iPhone Duo exposes the same native tab destinations as side toolbar buttons.
     func destinationTab(_ title: String) -> XCUIElement {
         let containers = descendants(matching: .any).matching(NSPredicate(
@@ -21,7 +40,7 @@ final class SalesDroneUITests: XCTestCase {
         app.launch()
         let demo = app.buttons["signin.demo"]
         if demo.waitForExistence(timeout: 2) { demo.tap() }
-        XCTAssertTrue(app.buttons["today.nextCall"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Workspace overview"].waitForExistence(timeout: 8))
     }
 
     func testIconOnlyTabsKeepAccessibleNamesAndNavigate() {
@@ -40,6 +59,7 @@ final class SalesDroneUITests: XCTestCase {
 
     func testCallbackAndFollowUpSurviveRelaunch() throws {
         let title = "Proposal review " + UUID().uuidString.prefix(6)
+        app.scrollTo(app.buttons["today.nextCall"])
         app.buttons["today.nextCall"].tap()
         app.buttons["lead.logCall"].tap()
         let followUp = app.switches["call.followUp"]
@@ -98,10 +118,11 @@ final class SalesDroneUITests: XCTestCase {
     func testWorkspaceModulesAndInboxOpen() throws {
         app.destinationTab("Workspace").tap()
         let team = app.buttons["Team"]
+        app.scrollTo(team)
         XCTAssertTrue(team.waitForExistence(timeout: 5))
         team.tap()
         XCTAssertTrue(app.navigationBars["Team"].waitForExistence(timeout: 5))
-        app.destinationTab("Today").tap()
+        app.revealTab("Today").tap()
         app.buttons["Inbox"].tap()
         XCTAssertTrue(app.navigationBars["Inbox"].waitForExistence(timeout: 5))
     }

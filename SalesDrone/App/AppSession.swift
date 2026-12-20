@@ -52,6 +52,8 @@ struct AccountPreferences: Codable, Equatable {
     var appearance: DisplayMode = .system
     var accent: AccentPalette = .blue
     var bookMode = false
+    var fontStyle: ReadingFont?
+    var displayScale: Int?
     var timezone = TimeZone.current.identifier
     var automaticReminders = true
     var reminderTime = "10:00"
@@ -64,6 +66,8 @@ struct AccountPreferences: Codable, Equatable {
         appearance = DisplayMode(rawValue: live.appearance ?? "") ?? .system
         accent = AccentPalette(rawValue: live.accentPalette ?? "") ?? .blue
         bookMode = live.bookMode ?? false
+        fontStyle = live.fontStyle.flatMap(ReadingFont.init(rawValue:))
+        displayScale = live.displayScale
         timezone = live.timezone ?? TimeZone.current.identifier
         automaticReminders = live.automaticReminders ?? true
         reminderTime = live.reminderTime ?? "10:00"
@@ -96,7 +100,19 @@ struct AccountPreferences: Codable, Equatable {
         self.defaults = defaults
         self.auth = auth ?? LiveSession(enabled: enableLive)
     }
+    @Published var demoSettings: [String: CRMValue] = [:]
     var bookMode: Bool { preferences.bookMode }
+    var leadSectionOrder: [LeadSection] {
+        get {
+            guard let uid else { return LeadSection.allCases }
+            return LeadSection.order(defaults.stringArray(forKey: "lead.layout." + uid))
+        }
+        set {
+            guard let uid else { return }
+            objectWillChange.send()
+            defaults.set(newValue.map(\.rawValue), forKey: "lead.layout." + uid)
+        }
+    }
     var uid: String? { mode == .demo ? "demo" : profile?.identity.uid }
     var displayName: String { mode == .demo ? "Meera Kapoor" : (profile?.identity.name ?? profile?.identity.email ?? "Account") }
     var profilePhotoURL: URL? {
@@ -202,6 +218,7 @@ struct AccountPreferences: Codable, Equatable {
     }
 
     func signOut(rep: RepStore) {
+        demoSettings.removeAll()
         generation = UUID()
         let live = mode == .live || startup != .ready
         rep.clear()
@@ -232,7 +249,9 @@ struct AccountPreferences: Codable, Equatable {
                 notice = "Your workspace access has changed. Sign in again to continue."
                 return
             }
-            let scopeChanged = current.member?.scope != profile?.member?.scope || current.capabilities != profile?.capabilities || current.member?.role != profile?.member?.role
+            let scopeChanged = current.member?.scope != profile?.member?.scope || current.capabilities != profile?.capabilities
+                || current.member?.role != profile?.member?.role || current.canExport != profile?.canExport
+                || current.member?.leadFeatureAccess?.intelligence != profile?.member?.leadFeatureAccess?.intelligence
             monitoring?.updateIdentity(uid: current.identity.uid, email: current.identity.email)
             profile = current
             if scopeChanged {
@@ -263,7 +282,9 @@ struct AccountPreferences: Codable, Equatable {
                 let values = Changes(automaticReminders: edited.automaticReminders, reminderTime: edited.reminderTime, nextWeekRule: edited.nextWeekRule, moveWeekends: edited.moveWeekends)
                 let _: APIEmpty = try await api.request("/me", method: "PATCH", body: values)
             } else {
-                try await api.updatePreferences(appearance: edited.appearance.rawValue, accentPalette: edited.accent.rawValue, bookMode: edited.bookMode, timezone: edited.timezone)
+                try await api.updatePreferences(appearance: edited.appearance.rawValue, accentPalette: edited.accent.rawValue, bookMode: edited.bookMode,
+                                                timezone: edited.timezone, fontStyle: edited.fontStyle?.rawValue,
+                                                displayScale: edited.displayScale)
             }
         }
         guard generation == check else { throw CancellationError() }

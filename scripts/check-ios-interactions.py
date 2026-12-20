@@ -33,7 +33,7 @@ def main() -> None:
     skipped_value_links = 0
     for message in re.split(r"(?m)^\d{4}-\d\d-\d\d ", log):
         if "Unable to instrument initializer of NavigationLink" in message or "Instrumentation of NavigationLink is skipped" in message:
-            if re.search(r"NavigationLink\([^\n]*?\bvalue\s*:", message):
+            if re.search(r"NavigationLink\(\s*(?:[^{}\n]*?,\s*)?value\s*:", message):
                 skipped_value_links += 1
     for kind in sorted(totals):
         allowed = skipped_value_links if kind == "NavigationLink" else 0
@@ -65,7 +65,7 @@ def main() -> None:
                 errors.append(f"Button does not report a bounded activation in {path.name}")
         for selection in re.split(r"\b(?:DatePicker|Picker|Stepper|Toggle)\s*\(", swift)[1:]:
             declaration = selection.partition(".withCustomInstrumentationConfig(")[0]
-            if re.search(r'\.trackingSelection\("[^"\\]+"\)', declaration):
+            if re.search(r'\.trackingSelection\(\s*"[^"\\]+"\s*\)', declaration):
                 selection_count += 1
             else:
                 errors.append(f"Selection binding does not report activation in {path.name}")

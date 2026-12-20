@@ -191,7 +191,26 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(plan['payload']['bypass_actors'],[])
         self.assertEqual({rule['type'] for rule in plan['payload']['rules']},{'deletion','non_fast_forward','pull_request','required_status_checks'})
         checks=next(rule for rule in plan['payload']['rules'] if rule['type']=='required_status_checks')
-        self.assertEqual(checks['parameters']['required_status_checks'],[{'context':'foundation'}])
+        params = checks['parameters']
+        self.assertTrue(params['strict_required_status_checks_policy'])
+        self.assertEqual(plan['payload']['name'], 'app-launchpad-main')
+        self.assertEqual(plan['payload']['conditions']['ref_name']['include'], ['refs/heads/main'])
+        sources = {check['context']: check['integration_id'] for check in params['required_status_checks']}
+        self.assertEqual(sources.pop('GitGuardian Security Checks'), 46505)
+        self.assertEqual(set(sources.values()), {15368})
+        self.assertEqual(set(sources), {'skill-updates', 'lint', 'foundation', 'package'} | {
+            f'platform ({os}, {version})' for os in ('ubuntu-latest', 'windows-latest')
+            for version in ('3.11', '3.x')})
+
+    def test_stack_targets_are_explicit_and_cannot_replace_main(self):
+        main = repository_ruleset.build_ruleset()
+        stacked = repository_ruleset.build_ruleset(stack_bases=['codex/foo', 'fix/bar'])
+        self.assertNotEqual(stacked['name'], main['name'])
+        self.assertEqual(stacked['conditions']['ref_name']['include'], ['refs/heads/codex/foo', 'refs/heads/fix/bar'])
+        self.assertEqual(stacked['rules'], [rule for rule in main['rules'] if rule['type'] != 'deletion'])
+        for ref in ('main', '*', 'codex/**', '../'):
+            with self.assertRaises(ValueError):
+                repository_ruleset.build_ruleset(stack_bases=[ref])
 
     def test_ruleset_apply_updates_by_name_and_verifies(self):
         import contextlib,io
@@ -199,7 +218,7 @@ class ContractTests(unittest.TestCase):
         calls=[]
         def fake(arguments,value=None):
             calls.append((arguments,value))
-            if '--paginate' in arguments:return [[{'id':7,'name':repository_ruleset.NAME}]]
+            if '--paginate' in arguments:return [[{'id':7,'name':payload['name']}]]
             return {'id':7,**payload}
         with patch.object(repository_ruleset,'gh_json',side_effect=fake),contextlib.redirect_stdout(io.StringIO()):
             repository_ruleset.main(['--repo','example-owner/example-project','--apply'])

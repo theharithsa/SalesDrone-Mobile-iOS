@@ -57,6 +57,31 @@ struct WorkspaceArchives: View {
                 Text(workspaceDate(item.archivedAt).map { "Archived " + $0.formatted(date: .abbreviated, time: .omitted) } ?? "Archive date unknown")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+            NavigationLink {
+                WorkspaceLoad(load: {
+                    if let record = rep.archivedDemoLeads.first(where: { $0.id == item.id }) { return record }
+                    guard let api = session.api else { throw WorkspaceIssue.offline }
+                    let record: RepLead = try await api.request("/leads/" + rep.segment(item.id))
+                    return record
+                }) { record in
+                    List {
+                        Section(record.name) {
+                            Text(record.company); Text(record.stage);
+                            ForEach(rep.phoneContacts(for: record)) { contact in
+                                LabeledContent(contact.label, value: contact.value)
+                            }
+                        }
+                        LeadAttributes(lead: record, readOnly: true)
+                        Section("Conversation") {
+                            CRMCollection(path: "/leads/" + record.id + "/activities") { event in
+                                Text(event["notes"].string.nonempty ?? event["outcome"].string)
+                            }
+                        }
+                    }
+                }.navigationTitle("Archived lead")
+            } label: {
+                Image(systemName: "info.circle").accessibilityLabel("Inspect archived lead")
+            }.withCustomInstrumentationConfig(.useControlName("Open report"), .doNotReportStateVariable)
             Spacer()
             if session.can("leads:edit") {
                 Menu {
@@ -89,8 +114,8 @@ struct WorkspaceArchives: View {
     }
 }
 
-private struct ReportDocument: FileDocument {
-    static let readableContentTypes = [UTType.salesDroneWorkbook, UTType.commaSeparatedText]
+struct ReportDocument: FileDocument {
+    static let readableContentTypes = [UTType.salesDroneWorkbook, UTType.commaSeparatedText, UTType.json]
     var content: Data
     init(_ content: Data) { self.content = content }
     init(configuration: ReadConfiguration) throws {
@@ -112,7 +137,7 @@ private struct ReportPage: Decodable {
         }
         var value: String { switch self { case .text(let s): s; case .number(let d): d.formatted(.number.locale(Locale(identifier: "en_US_POSIX")).grouping(.never)) } }
     }
-    struct Row: Decodable { let id: String; let values: [Cell] }
+    struct Row: Decodable { let id: String; let version: Int; let values: [Cell] }
     struct Comment: Decodable { let leadId, text, createdAt: String }
     let rows: [Row], columns: [Column], comments: [Comment]?
     let nextCursor: String?
@@ -120,6 +145,10 @@ private struct ReportPage: Decodable {
 }
 
 struct WorkspaceReport: View {
+    var directory = LeadCriteria()
+    var initialStage = ""
+    var mine: String?
+
     @EnvironmentObject private var session: AppSession
     @EnvironmentObject private var rep: RepStore
     @State private var selected: Set<String> = ["name", "company", "phone", "stage"]
@@ -131,7 +160,20 @@ struct WorkspaceReport: View {
     @State private var excel = true
     @State private var document: ReportDocument?
     @State private var error: String?
-    private let columns = [("name", "Customer name"), ("company", "Company name"), ("phone", "Phone number"), ("stage", "Sales stage"), ("source", "Enquiry source"), ("email", "Email")]
+    private var columns: [(String, String)] {
+        let builtIn = [
+            "name", "company", "phone", "stage", "source", "email", "location", "zone", "enquiryDate", "legacyStatus", "assignedToUid",
+            "latestComment", "comments", "lastCallOutcome", "lastContactAt", "doNotContact", "needsReview", "createdAt",
+        ]
+        let activeCustom = rep.fieldConfig?.customFields?.filter { !$0.deleted } ?? []
+        let allowed = builtIn + activeCustom.map(\.id)
+        var seen = Set<String>()
+        return ((rep.fieldConfig?.fieldOrder ?? []) + allowed).filter {
+            allowed.contains($0) && rep.fieldConfig?.hiddenFields?.contains($0) != true && seen.insert($0).inserted
+        }.map { key in
+            (key, activeCustom.first { $0.id == key }?.label ?? rep.fieldConfig?.labels?[key] ?? CSVInput.label(key))
+        }
+    }
 
     var body: some View {
         Form {
@@ -155,7 +197,9 @@ struct WorkspaceReport: View {
                 Toggle("Include recorded comments", isOn: $comments.trackingSelection("Include recorded comments")).withCustomInstrumentationConfig(.useControlName("Include recorded comments"), .doNotReportStateVariable)
             } footer: { Text("Each comment gets its own column in date order.") }
             if let error { Text(error).foregroundStyle(.secondary) }
-        }.disabled(busy).navigationTitle("Export leads")
+        }.disabled(busy).navigationTitle("Export leads").onAppear {
+            if stage.isEmpty { stage = initialStage }; if source.isEmpty { source = directory.source }
+        }
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(busy ? "Preparing…" : "Export") {
@@ -178,28 +222,51 @@ struct WorkspaceReport: View {
         do {
             let ordered = columns.filter { selected.contains($0.0) }
             var heading = ordered.map(\.1)
-            var values: [(fields: [String], notes: [String])] = []
+            var values: [(fields: [String], notes: [String], id: String, version: Int)] = []
             if session.mode == .demo {
-                for lead in rep.leads where (stage.isEmpty || lead.stage.localizedCaseInsensitiveCompare(stage) == .orderedSame) && (source.isEmpty || lead.source.localizedCaseInsensitiveCompare(source) == .orderedSame) {
-                    let data = ["name": lead.name, "company": lead.company, "phone": lead.phone, "stage": lead.stage, "source": lead.source, "email": lead.email]
+                for lead in rep.leads
+                where directory.matches(lead) && (mine == nil || mine == lead.assignedToUid)
+                    && (stage.isEmpty || lead.stage.localizedCaseInsensitiveCompare(stage) == .orderedSame)
+                    && (source.isEmpty || lead.source.localizedCaseInsensitiveCompare(source) == .orderedSame)
+                {
+
                     let notes = comments ? rep.activities.filter { $0.leadId == lead.id && $0.type.lowercased() == "note" }.sorted { $0.createdAt < $1.createdAt }.map(\.notes) : []
-                    values.append((ordered.map { data[$0.0] ?? "" }, notes))
+                    values.append(
+                        (
+                            ordered.map { column in
+                                if column.0 == "createdAt" { return lead.createdAt?.ISO8601Format() ?? "" }
+                                if case .selections(let list) = lead.customFields[column.0], let bytes = try? JSONEncoder().encode(list)
+                                {
+                                    return String(decoding: bytes, as: UTF8.self)
+                                }
+                                return LeadCriteria.values(lead, column.0).joined(separator: ", ")
+                            }, notes, lead.id, lead.version
+                        ))
                 }
             } else {
-                struct Request: Encodable { let columns: [String]; let stage, source: String?; let includeComments: Bool; let cursor: String? }
+                struct Request: Encodable {
+                    let columns: [String]; let stage, source, assignedToUid, search, field: String?; let filters: [LeadCondition];
+                    let includeComments: Bool; let cursor: String?
+                }
                 guard let api = session.api else { throw WorkspaceIssue.offline }
                 var cursor: String?
                 var seen = Set<String>()
                 var policy: Int?
                 repeat {
-                    let request = Request(columns: ordered.map(\.0), stage: stage.isEmpty ? nil : stage, source: source.isEmpty ? nil : source, includeComments: comments, cursor: cursor)
+                    let request = Request(
+                        columns: ordered.map(\.0), stage: stage.isEmpty ? nil : stage, source: source.nonempty,
+                        assignedToUid: directory.owner.nonempty, search: directory.term.nonempty, field: directory.searchField,
+                        filters: directory.conditions
+                            + (mine.map { [LeadCondition(field: "assignedToUid", op: "equals", value: $0)] } ?? []),
+                        includeComments: comments, cursor: cursor)
                     let page: ReportPage = try await api.request("/leads/export", method: "POST", body: request, idempotencyKey: UUID())
                     guard policy == nil || page.policyVersion == policy else { throw WorkspaceIssue.message("Workspace access changed. Start the export again.") }
                     policy = page.policyVersion; heading = page.columns.map(\.label)
                     let grouped = Dictionary(grouping: page.comments ?? [], by: \.leadId)
                     for row in page.rows {
                         let notes = (grouped[row.id] ?? []).sorted { $0.createdAt < $1.createdAt }.map(\.text)
-                        values.append((row.values.map(\.value), notes))
+                        values.append((row.values.map(\.value), notes, row.id, row.version))
+                        guard values.count <= 10000 else { throw WorkspaceIssue.message("Narrow the report to 10,000 leads.") }
                     }
                     cursor = page.nextCursor
                     if let cursor, !seen.insert(cursor).inserted { throw WorkspaceIssue.message("The report could not advance to its next page.") }
@@ -208,9 +275,16 @@ struct WorkspaceReport: View {
             }
             let count = values.map { $0.notes.count }.max() ?? 0
             heading += (0..<count).map { "Comment \($0 + 1)" }
-            let records = [heading] + values.map { $0.fields + $0.notes + Array(repeating: "", count: count - $0.notes.count) }
+            heading += ["SalesDrone lead ID", "SalesDrone version"]
+            let fieldKeys = ordered.map(\.0) + Array(repeating: "recordedComment", count: count) + ["leadId", "leadVersion"]
+            let records =
+                [heading]
+                + values.map { row in
+                    row.fields + row.notes + Array(repeating: "", count: count - row.notes.count) + [row.id, String(row.version)]
+                }
             if excel {
-                let bytes = try await Task.detached(priority: .userInitiated) { try ExcelWorkbook.write(records) }.value
+                let bytes = try await Task.detached(priority: .userInitiated) { try ExcelWorkbook.write(records, fieldKeys: fieldKeys) }
+                    .value
                 document = ReportDocument(bytes)
             } else {
                 let csv = records.map { $0.map(csvCell).joined(separator: ",") }.joined(separator: "\r\n")

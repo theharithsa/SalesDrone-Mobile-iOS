@@ -1,6 +1,16 @@
 # SalesDrone for iPhone · 1.0 release candidate
 
-The Xcode scheme is **SalesDrone**, the bundle ID is `com.salesdrone.app`, the marketing version is **1.0** and the current iPhone test build is **8**. The app targets iPhone on iOS 16.0 and later. The demo uses fictional records stored on the phone. Live access requires an approved Google workspace account.
+The Xcode scheme is **SalesDrone**, the bundle ID is `com.salesdrone.app`, the marketing version is **1.0** and the simulator candidate is **build 11**. The app targets iPhone on iOS 16.0 and later. The demo uses fictional records stored on the phone. Live access requires an approved Google workspace account.
+
+## Build 11 simulator review
+
+Compare [web 2.17.0](https://github.com/theharithsa/SalesDrone/tree/2c631009d21c4feee81f5a8c955b5d9b42804613) with the [iPhone workflows](web-and-iphone.md) under [issue 29](https://github.com/theharithsa/SalesDrone-Mobile-iOS/issues/29). See [build 11 checks](testing.md#build-11-workflow-checks) for fixtures and connected-test boundaries.
+
+Build 11 uses the existing API and the same bundle ID, signing capabilities and minimum OS. No new secrets, database migrations or service deployments are part of this client change. Field setup during import persists at validation, even if import is cancelled. A saved-choice rename updates both active and archived records. Test these operations only on disposable data. Reinstalling the earlier client leaves server changes, sent messages, notification registrations and queued jobs intact.
+
+## Dashboard and device review
+
+Open Today with a restored account to see six scoped totals above the agenda. In Workspace, switch between calls, connected calls and new leads. Open Insights to review the pipeline. Repeat a lead search, pull to refresh, and confirm the list reflects recent edits. Use Leads to open a company and select one of its records. The feature guide lists the native paths for rep, pilot and administrator workflows. Physical testing follows simulator review. For remote reminders, provision the Push Notifications entitlement, configure the appropriate APNs key in Firebase, and release the matching server notification payload. [Feature guide](web-and-iphone.md) · [Server pull request](https://github.com/theharithsa/SalesDrone/pull/324)
 
 ## App Store listing draft
 
