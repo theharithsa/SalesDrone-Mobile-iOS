@@ -14,6 +14,16 @@ struct LiveProfile: Decodable {
         let uid: String
         let email: String
         let name: String?
+        let photoURL: String?
+
+        static func googlePhotoURL(_ value: String?) -> URL? {
+            guard let value, let components = URLComponents(string: value),
+                  components.scheme?.lowercased() == "https",
+                  components.host?.lowercased().hasSuffix(".googleusercontent.com") == true,
+                  components.user == nil, components.password == nil,
+                  components.port == nil || components.port == 443 else { return nil }
+            return components.url
+        }
     }
 
     struct Member: Decodable {

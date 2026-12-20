@@ -14,7 +14,7 @@ struct MonitoringSettings: View {
                 .disabled(monitoring.applying)
                 .accessibilityIdentifier("privacy.shareUsage").withCustomInstrumentationConfig(.useControlName("Share usage data"), .doNotReportStateVariable)
             } footer: {
-                Text("SalesDrone sends taps, navigation, request performance and operation results to Dynatrace when sharing is on. After sign-in, your workspace email identifies your session.")
+                Text("Sharing is on by default. SalesDrone sends interactions, request performance and operation results to Dynatrace. Your workspace email identifies your signed-in session. You can turn sharing off at any time.")
             }
             if let message = monitoring.errorMessage {
                 Section {

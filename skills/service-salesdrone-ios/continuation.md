@@ -4,6 +4,8 @@ The owner approved design revision 3 and its motion walkthrough on 11 December 2
 
 ## Implemented
 
+Build 2 reads the signed-in Google account photo from the workspace identity, with a same-user Firebase fallback on restore. About links to the production web workspace and checks its public `version.json` independently of the installed iOS build. The modern tab bar uses outline symbols, a native Search destination and the system Liquid Glass material.
+
 The signed-out screen offers Google sign-in and an isolated persistent demo. Today, Leads, Tasks, Workspace and Search use native tab navigation. Lead detail, the call and reminder sheets, Book mode, attachments, journey, inbox, appearance and workspace modules are backed by Swift state and actions. The demo uses fictional records. The live client uses Firebase Authentication, Google Sign-In and App Check with the existing versioned API. The client checks active membership and capabilities, supports invitation acceptance and preserves idempotency keys for retryable writes. Spreadsheet import accepts Excel and CSV and supports sheet and column selection.
 
 ## Verification and next connected check
@@ -18,6 +20,6 @@ Firebase iOS app `com.salesdrone.app` is registered in the existing `sales-drone
 
 ## Dynatrace monitoring
 
-The app links Dynatrace OneAgent through Swift Package Manager. Members control monitoring from **Usage privacy**. The app applies the authenticated email tag at sign-in and on session restoration. API response events use the outbound attempt’s W3C trace ID.
+The app links Dynatrace OneAgent through Swift Package Manager. From build 3, monitoring starts by default. An explicit choice in **Usage privacy** persists when the app is reopened or updated. The app applies the authenticated email tag at sign-in and on session restoration. API response events use the outbound attempt’s W3C trace ID.
 
 A read-only workspace access check on iPhone 16 produced a mobile HTTP 401 business event that joined to the API server span in Grail. The preceding attempt also produced a native HTTP event linked to its server trace. For the observed iPhone 15 control labels and the limits of that check, see the [tenant receipts](../../docs/observability.md#verified-in-the-tenant). Successful authenticated writes and the production email tag still need an opted-in member session for verification. [Local monitoring skills](../README.md)

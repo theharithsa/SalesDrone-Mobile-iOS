@@ -7,9 +7,7 @@ struct WorkspaceHome: View {
     var body: some View {
         List {
             HStack(spacing: 14) {
-                Text(initials).font(.headline)
-                    .frame(width: 46, height: 46)
-                    .background(.quaternary, in: Circle())
+                AccountAvatar()
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.displayName).font(.headline)
                     Text(session.isAdmin ? "Workspace administrator" : "Workspace member")
@@ -32,10 +30,6 @@ struct WorkspaceHome: View {
                 NavigationLink(value: AppRoute.settings) { Label("Account settings", systemImage: "person.crop.circle") }
             }
         }.listStyle(.plain).headerProminence(.increased).navigationTitle("Workspace")
-    }
-
-    private var initials: String {
-        session.displayName.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined()
     }
 
     @ViewBuilder private func link(_ title: String, _ symbol: String, _ route: AppRoute) -> some View {

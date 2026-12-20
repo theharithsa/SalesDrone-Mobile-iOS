@@ -19,7 +19,7 @@
 
 This repository contains the iPhone client. The **[parent SalesDrone repository](https://github.com/theharithsa/SalesDrone)** contains the web workspace and the shared HTTP API. Both clients use the same workspace membership rules and records. [Web product guide](https://theharithsa.github.io/SalesDrone/product.html) · [OpenAPI contract](https://github.com/theharithsa/SalesDrone/blob/main/docs/openapi.json)
 
-Watch the callback walkthrough, compare the web and iPhone features, or read the notes for build 1. [iPhone pre-release site](https://theharithsa.github.io/SalesDrone-Mobile-iOS/) · [Web and iPhone feature comparison](docs/web-and-iphone.md) · [iPhone changelog](CHANGELOG.md)
+Watch the callback walkthrough, compare the web and iPhone features, or read the latest iPhone build notes. [iPhone pre-release site](https://theharithsa.github.io/SalesDrone-Mobile-iOS/) · [Web and iPhone feature comparison](docs/web-and-iphone.md) · [iPhone changelog](CHANGELOG.md)
 
 ## A callback in three screens
 
@@ -81,7 +81,7 @@ The **Foundation checks** badge tracks repository CI on `main`. Run those checks
 
 ## Release and design notes
 
-The 1.0 release-candidate source includes the demo, live workspace, layered app icon, icon-only tabs and mobile monitoring. **Usage privacy → Share usage data** starts off. When a member enables it, Dynatrace Mobile RUM tags their session with their signed-in email. Each mobile API response event includes a `trace_id` that can be matched to a captured backend OpenTelemetry trace.
+The 1.0 release-candidate source includes the demo, live workspace, layered app icon, icon-only tabs and mobile monitoring. **Usage privacy → Share usage data** is on by default. Members can turn it off at any time. While sharing is on, Dynatrace Mobile RUM tags their session with their signed-in email. Each mobile API response event includes a `trace_id` that can be matched to a captured backend OpenTelemetry trace.
 
 The [release guide](docs/ios-release.md) includes the App Store draft, screenshots and signing checklist. The [monitoring guide](docs/observability.md) includes the Grail query for correlating mobile events with backend spans.
 

@@ -26,10 +26,11 @@ final class MobileTelemetryTests: XCTestCase {
         let state = MobileTelemetry(defaults: defaults, agent: agent)
         state.activate()
         state.updateIdentity(uid: "first", email: "one@example.invalid")
-        XCTAssertEqual(agent.starts, 0)
+        XCTAssertEqual(agent.starts, 1)
+        XCTAssertEqual(agent.choices, [true])
+        XCTAssertNil(defaults.object(forKey: "monitoring.dynatrace.usageConsent"))
         XCTAssertTrue(agent.tags.isEmpty)
 
-        state.setConsent(true)
         XCTAssertFalse(state.enabled)
         state.updateIdentity(uid: "second", email: "two@example.invalid")
         agent.completion?(true)
@@ -53,6 +54,7 @@ final class MobileTelemetryTests: XCTestCase {
         let freshAgent = Agent()
         MobileTelemetry(defaults: defaults, agent: freshAgent).activate()
         XCTAssertEqual(freshAgent.starts, 0)
+        XCTAssertTrue(freshAgent.choices.isEmpty)
     }
 
     func testFailedConsentRetriesWithoutTaggingOrStartingAgentTwice() throws {

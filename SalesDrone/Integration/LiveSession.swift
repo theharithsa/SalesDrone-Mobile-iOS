@@ -24,6 +24,16 @@ final class LiveSession {
     private var origin: URL?
     var isConfigured: Bool { origin != nil }
 
+    func googlePhotoURL(for uid: String) -> URL? {
+        #if canImport(FirebaseCore) && canImport(FirebaseAuth) && canImport(FirebaseAppCheck) && canImport(GoogleSignIn)
+        guard isConfigured, let user = Auth.auth().currentUser, user.uid == uid,
+              let google = user.providerData.first(where: { $0.providerID == "google.com" }) else { return nil }
+        return LiveProfile.Identity.googlePhotoURL((google.photoURL ?? user.photoURL)?.absoluteString)
+        #else
+        return nil
+        #endif
+    }
+
     init(enabled: Bool = true) {
         guard enabled else { return }
         #if canImport(FirebaseCore) && canImport(FirebaseAuth) && canImport(FirebaseAppCheck) && canImport(GoogleSignIn)

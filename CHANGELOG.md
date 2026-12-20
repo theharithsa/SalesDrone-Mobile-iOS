@@ -1,5 +1,17 @@
 # SalesDrone for iPhone changelog
 
+## 1.0 (build 3) — Unreleased
+
+- The tab bar uses lighter outline icons inside the system Liquid Glass controls.
+
+- Usage monitoring starts on launch. A saved choice to turn off **Share usage data** still applies when you update or reopen the app.
+
+## 1.0 (build 2) — Unreleased
+
+- Your Google profile photo appears in Today, Workspace and account settings. Initials stand in when a photo is unavailable.
+- **Settings → About SalesDrone** links to the web workspace, describes the product and shows the installed iPhone build alongside the current web version. When offline, it shows the last web version it verified, if available.
+- On iOS 26 and later, content can scroll behind the native glass tab bar without the extra bottom fade at standard contrast. Reduce Transparency and Increase Contrast keep the system’s scroll-edge treatment.
+
 ## 1.0 (build 1) — Unreleased
 
 Release candidate reviewed on 12 December 2026.

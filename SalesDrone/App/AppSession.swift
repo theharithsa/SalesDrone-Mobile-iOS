@@ -97,6 +97,10 @@ struct AccountPreferences: Codable, Equatable {
     var bookMode: Bool { preferences.bookMode }
     var uid: String? { mode == .demo ? "demo" : profile?.identity.uid }
     var displayName: String { mode == .demo ? "Meera Kapoor" : (profile?.identity.name ?? profile?.identity.email ?? "Account") }
+    var profilePhotoURL: URL? {
+        guard mode == .live, let identity = profile?.identity else { return nil }
+        return LiveProfile.Identity.googlePhotoURL(identity.photoURL) ?? auth.googlePhotoURL(for: identity.uid)
+    }
     var isAdmin: Bool { mode == .demo || (mode == .live && profile?.member?.role == "Admin") }
     var canExport: Bool { mode == .demo || (mode == .live && profile?.canExport == true) }
     func can(_ capability: String) -> Bool { mode == .demo || (mode == .live && profile?.capabilities.contains(capability) == true) }
