@@ -16,7 +16,7 @@ Use the [build plan](../../IOS-PLAN.md) for the proposed screens and pilot scope
 - For a new control, find its action owner, check automatic coverage, and give any uncovered app handler a stable, content-free name. For a new API operation, review the [business event and trace contract](../../docs/observability.md). Test identity restoration, logout and opt-out when changing the Firebase or SDK lifecycle. [Frontend verification](../../.agents/skills/dt-obs-frontends/SKILL.md)
 
 
-Use the authenticated `/dashboard` totals and coverage flags. Today owns the six metrics and daily work. Workspace compares consecutive weeks of activity. Insights owns breakdowns and drilldowns. Preserve partial results without inferring missing days.
+Use the authenticated `/dashboard` totals and coverage flags. Today owns the six metrics and daily work. Workspace compares consecutive weeks of activity. Insights owns breakdowns and drilldowns. Compare weeks only when the API supplies 14 consecutive, valid Gregorian dates in `YYYY-MM-DD` form. Preserve the total for partial data. Exercise malformed dates and a valid leap day with `testTrendRequiresRealCalendarDatesBeforeComparingWeeks`.
 
 Only [RecentReads](../../SalesDrone/Integration/RecentReads.swift) routes may reuse decoded responses. Keep the cache in memory on one validated API client, key on the complete query and type, and invalidate on forced refresh, session or access changes and writes. Leave identity, contact checks, record details and mutations live. Test overlapping reads and stale-response handling with [RecentReadsTests](../../SalesDroneTests/RecentReadsTests.swift).
 

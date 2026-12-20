@@ -177,4 +177,22 @@ final class RecentReadsTests: XCTestCase {
         XCTAssertNil(ActivityTrend(days: Array(days.dropFirst()) + [days.last!], metric: .calls).previous)
         XCTAssertTrue(ActivityTrend(days: [], metric: .calls).samples.isEmpty)
     }
+
+    func testTrendRequiresRealCalendarDatesBeforeComparingWeeks() {
+        func trend(first: String, remaining: [String]) -> ActivityTrend {
+            let days = ([first] + remaining).map {
+                DashboardSnapshot.Day(date: $0, calls: 1, connected: 0, newLeads: 0)
+            }
+            return ActivityTrend(days: days, metric: .calls)
+        }
+
+        let march = (2...14).map { String(format: "2026-03-%02d", $0) }
+        for invalid in ["2026-02-29", "2026-03-01-extra", "2026-03-+1"] {
+            let partial = trend(first: invalid, remaining: march)
+            XCTAssertNil(partial.previous, invalid)
+            XCTAssertEqual(partial.recent, 14, invalid)
+        }
+        let leapYear = (1...13).map { String(format: "2024-03-%02d", $0) }
+        XCTAssertEqual(trend(first: "2024-02-29", remaining: leapYear).previous, 7)
+    }
 }

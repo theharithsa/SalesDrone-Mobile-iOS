@@ -171,7 +171,7 @@
         "sh scripts/check.sh"
       ],
       "continuation": "skills/service-foundation-tooling/continuation.md",
-      "lastReviewedRevision": "c0310c11d017eb2284fa365ed709ece21db1aa03"
+      "lastReviewedRevision": "40eb12bda762626a60ca42059c633ab6f4c9d698"
     },
     {
       "id": "salesdrone-ios",
@@ -200,7 +200,7 @@
         "python3 scripts/check-ios-interactions.py"
       ],
       "continuation": "skills/service-salesdrone-ios/continuation.md",
-      "lastReviewedRevision": "fd2f2ef727ca971d62d5cdbfac62f065cf39abf3"
+      "lastReviewedRevision": "c115f396362ff185be877d9e94d8b5df5a9bc18a"
     }
   ]
 }

@@ -35,7 +35,7 @@ Owner: theharithsa. Scope: Python standard-library repository tooling; no applic
 
 - For tooling, tests, workflows and repository settings, update this skill and its [continuation](continuation.md). Include the iOS pair when changing both services. Check ownership against the target [catalog](../catalog.json).
 - Run `python3 scripts/check_skill_updates.py origin/main HEAD` against the actual PR base. Review the procedure and the evidence for accuracy. The check verifies a content change only.
-- Follow the [protection procedure](../../docs/repository-ruleset.md) before adding a stacked PR target or changing check names. Verify nine required results from GitHub Actions and GitGuardian, then review the effective branch rules. A missing check blocks older PRs until the workflow runs on their current head.
+- Follow the [protection procedure](../../docs/repository-ruleset.md) before adding a stacked PR target or changing check names. Verify nine required results from GitHub Actions and GitGuardian, then review the effective branch rules. When a PR head also serves as a protected base, bring the latest workflow into the topmost writable branch. Run the skill comparison against each intended target, merge the child PR first, then wait for the new checks on the parent PR.
 
 ## Verification and delivery
 

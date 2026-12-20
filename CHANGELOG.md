@@ -2,6 +2,7 @@
 
 ## 1.0 (build 11) — Simulator candidate
 
+- Workspace shows one total when an activity date is missing or invalid. It compares weeks only for 14 consecutive calendar days.
 - Choose multiple products when creating, editing or batch updating a lead. An existing product stays selected when you add another. Use **Exact match** to find leads with a particular product.
 - Choose a sales stage and enquiry status when creating a lead. Edit country code and status, add a comment while editing, and arrange lead sections from **Lead layout**. Book mode keeps filters and batch tools available.
 - See current lead scores and risk indicators in the directory with intelligence access. Open **Workspace → My activity** for your own calls and due tasks. Team includes more per-member figures and daily activity.
