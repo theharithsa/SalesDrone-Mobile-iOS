@@ -80,7 +80,7 @@ final class LeadPhoneDirectoryUITests: XCTestCase {
         let settings = app.navigationBars["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.buttons.firstMatch.tap()
-        app.destinationTab("Leads").tap()
+        app.revealTab("Leads").tap()
         XCTAssertTrue(app.staticTexts["Lead index"].waitForExistence(timeout: 5))
 
         let call = app.buttons.matching(identifier: "leads.call")

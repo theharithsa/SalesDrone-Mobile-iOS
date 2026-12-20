@@ -19,7 +19,9 @@
 
 This repository contains the iPhone client. The **[parent SalesDrone repository](https://github.com/theharithsa/SalesDrone)** contains the web workspace and the shared HTTP API. Both clients use the same workspace membership rules and records. [Web product guide](https://theharithsa.github.io/SalesDrone/product.html) · [OpenAPI contract](https://github.com/theharithsa/SalesDrone/blob/main/docs/openapi.json)
 
-In the **build 10 simulator candidate**, Today puts six workspace metrics above your calls, agenda and recent leads. Workspace compares calls, connections and new leads across two seven-day periods. Open Insights for the pipeline and underlying leads. Leads, company drilldowns, batch editing, Email Beta and administration use native SwiftUI and the existing SalesDrone API. Your role and pilot access determine which tools appear. [Web and iPhone feature comparison](docs/web-and-iphone.md)
+In the **build 11 simulator candidate**, Today puts six workspace metrics above your calls, agenda and recent leads. Workspace compares calls, connections and new leads across two seven-day periods. Open Insights for the pipeline and underlying leads. Leads, company drilldowns, batch editing, Email Beta and administration use native SwiftUI and the existing SalesDrone API. Your role and pilot access determine which tools appear. [Web and iPhone feature comparison](docs/web-and-iphone.md)
+
+The [SalesDrone 2.17 comparison](docs/web-and-iphone.md) covers multiple products, field choice renaming, lead scores, import tools, Email Beta and team reports. Use **Workspace → Quick navigation** or Command-K to see destinations for your account.
 
 Recent dashboard, lead search and company results are reused for up to 30 seconds in the current session. Pull down to get fresh results.
 

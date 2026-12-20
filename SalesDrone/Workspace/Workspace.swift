@@ -22,6 +22,13 @@ struct WorkspaceHome: View {
             }.padding(.vertical, 6)
             Section("Insights") {
                 link("Workspace insights", "chart.bar", .insights)
+                if session.mode == .live && session.can("leads:read") {
+                    NavigationLink {
+                        PersonalSummary().trackDestination("View personal activity")
+                    } label: {
+                        Label("My activity", systemImage: "person.text.rectangle")
+                    }.withCustomInstrumentationConfig(.useControlName("View personal activity"), .doNotReportStateVariable)
+                }
                 link("Lead Assistant", "text.bubble", .assistant)
                 link("Lead hygiene", "checklist", .hygiene)
                 link("Team", "person.2", .team)
@@ -43,6 +50,7 @@ struct WorkspaceHome: View {
                 NavigationLink(value: AppRoute.settings) { Label("Account settings", systemImage: "person.crop.circle") }
             }
         }.listStyle(.plain).headerProminence(.increased).navigationTitle("Workspace")
+            .toolbar { ToolbarItem(placement: .primaryAction) { QuickNavigationButton() } }
             .refreshable {
                 MobileTelemetry.action("Refresh workspace")
                 await rep.refreshFromPull()
@@ -56,12 +64,13 @@ struct WorkspaceHome: View {
     }
 }
 
-@MainActor private func workspaceAccess(_ route: AppRoute, _ session: AppSession) -> Bool {
+@MainActor func workspaceAccess(_ route: AppRoute, _ session: AppSession) -> Bool {
     guard session.mode != .signedOut else { return false }
     switch route {
     case .assistant: return session.can("assistant:query")
     case .hygiene: return session.can("hygiene:read")
-    case .team, .admin: return session.isAdmin
+    case .team, .admin, .people: return session.isAdmin
+    case .email: return session.profile?.emailBeta == true
     case .report: return session.canExport
     case .imports: return session.can("imports:read")
     case .archives, .insights: return session.can("leads:read")
@@ -84,6 +93,8 @@ struct WorkspaceDestination: View {
             case .report: WorkspaceReport()
             case .archives: WorkspaceArchives()
             case .admin: WorkspaceAdministration()
+            case .email: EmailInbox()
+            case .people: WorkspacePeople()
             default: unavailable
             }
         } else { unavailable }
@@ -161,6 +172,7 @@ struct WorkspacePages<Item: Decodable & Identifiable, Row: View>: View {
     let path: String
     var revision = 0
     var empty = "No records"
+    var query: [URLQueryItem] = []
     @ViewBuilder let row: (Item) -> Row
     @EnvironmentObject private var session: AppSession
     @State private var items: [Item] = []
@@ -168,6 +180,7 @@ struct WorkspacePages<Item: Decodable & Identifiable, Row: View>: View {
     @State private var loading = true
     @State private var error: String?
     @State private var generation = UUID()
+    @State private var requestedRevision: Int?
 
     var body: some View {
         Group {
@@ -192,11 +205,15 @@ struct WorkspacePages<Item: Decodable & Identifiable, Row: View>: View {
             }
         }
         .task(id: revision) {
+            // A Group can start one task per visible row. Only the first one owns this page.
+            guard requestedRevision != revision else { return }
+            requestedRevision = revision
             generation = UUID()
             items = []
             cursor = nil
             loading = true
             await fetch(nil)
+            if Task.isCancelled && requestedRevision == revision { requestedRevision = nil }
         }
     }
 
@@ -206,7 +223,7 @@ struct WorkspacePages<Item: Decodable & Identifiable, Row: View>: View {
         loading = true
         error = nil
         do {
-            var q = [URLQueryItem(name: "limit", value: "30")]
+            var q = query + [URLQueryItem(name: "limit", value: "30")]
             if let next { q.append(URLQueryItem(name: "cursor", value: next)) }
             let page: WorkspacePage<Item> = try await api.request(path, query: q)
             guard generation == token, !Task.isCancelled else { return }

@@ -30,9 +30,14 @@ struct ActivityTrend {
         let calendar = Calendar(identifier: .gregorian)
         let ordered = days.sorted { $0.date < $1.date }
         let dates = ordered.map { day -> Date? in
-            let parts = day.date.split(separator: "-").compactMap { Int($0) }
-            guard parts.count == 3 else { return nil }
-            return calendar.date(from: .init(year: parts[0], month: parts[1], day: parts[2]))
+            let parts = day.date.split(separator: "-", omittingEmptySubsequences: false)
+            guard parts.map(\.count) == [4, 2, 2], parts.allSatisfy({ $0.allSatisfy(\.isNumber) }),
+                let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2])
+            else { return nil }
+            // Calendar.date(from:) alone rolls invalid dates into the following month.
+            let components = DateComponents(year: year, month: month, day: day)
+            guard components.isValidDate(in: calendar) else { return nil }
+            return calendar.date(from: components)
         }
         samples = zip(ordered, dates).map { day, date in
             Sample(id: day.date, label: date?.formatted(.dateTime.month(.abbreviated).day()) ?? day.date, count: metric.count(day))

@@ -1,6 +1,17 @@
 # SalesDrone for iPhone changelog
 
-## 1.0 (build 10) — Simulator candidate
+## 1.0 (build 11) — Simulator candidate
+
+- Workspace shows one total when an activity date is missing or invalid. It compares weeks only for 14 consecutive calendar days.
+- Choose multiple products when creating, editing or batch updating a lead. An existing product stays selected when you add another. Use **Exact match** to find leads with a particular product.
+- Choose a sales stage and enquiry status when creating a lead. Edit country code and status, add a comment while editing, and arrange lead sections from **Lead layout**. Book mode keeps filters and batch tools available.
+- See current lead scores and risk indicators in the directory with intelligence access. Open **Workspace → My activity** for your own calls and due tasks. Team includes more per-member figures and daily activity.
+- Open **Quick navigation** from Workspace, Search or Command-K. The menu follows your permissions. Font and scale preferences sync with the web app, with native iPhone type styles and accessibility sizing.
+- Review registered notification devices, send a test or revoke a registration. Email Beta adds message formatting, links, quoted replies and plain-text viewing.
+- Get a CSV template, map comment columns, set up extra fields, filter import history and save validation errors as JSON. Administrators can rename saved choices across active and archived leads and review knowledge index progress.
+- [Web and iPhone comparison](docs/web-and-iphone.md) covers what differs and what still needs a signed-device check.
+
+## 1.0 (build 10) — Earlier pilot
 
 - Today keeps the six metrics above your next call, agenda and recent leads. Open tasks shows how many are due today.
 - In Workspace, switch between calls, connected calls and new leads to compare the last seven days with the previous seven. Insights opens directly on lead groups and drilldowns.

@@ -145,18 +145,21 @@
       "skillId": "service-foundation-tooling",
       "sourcePaths": [
         "scripts",
-        ".github/workflows"
+        "tests",
+        ".github",
+        "schemas"
       ],
       "entrypoints": [
         "scripts/check_foundation.py",
         "scripts/check_links.py",
         "scripts/check_docs_impact.py",
+        "scripts/check_skill_updates.py",
         "scripts/build_public_docs.py",
         "scripts/add_service_skill.py",
         "scripts/repository_ruleset.py"
       ],
-      "owner": null,
-      "status": "planned",
+      "owner": "theharithsa",
+      "status": "active",
       "dependsOn": [],
       "contracts": [
         "schemas/catalog.schema.json",
@@ -168,7 +171,7 @@
         "sh scripts/check.sh"
       ],
       "continuation": "skills/service-foundation-tooling/continuation.md",
-      "lastReviewedRevision": null
+      "lastReviewedRevision": "40eb12bda762626a60ca42059c633ab6f4c9d698"
     },
     {
       "id": "salesdrone-ios",
@@ -176,7 +179,9 @@
       "sourcePaths": [
         "SalesDrone",
         "Config",
-        "SalesDrone.xcodeproj"
+        "SalesDrone.xcodeproj",
+        "SalesDroneTests",
+        "SalesDroneUITests"
       ],
       "entrypoints": [
         "SalesDrone/App/SalesDroneApp.swift",
@@ -186,7 +191,8 @@
       "status": "active",
       "dependsOn": [],
       "contracts": [
-        "docs/observability.md"
+        "docs/observability.md",
+        "docs/web-and-iphone.md"
       ],
       "testCommands": [
         "xcodebuild -project SalesDrone.xcodeproj -scheme SalesDrone -destination 'platform=iOS Simulator,name=iPhone Air' -parallel-testing-enabled NO test",
@@ -194,7 +200,7 @@
         "python3 scripts/check-ios-interactions.py"
       ],
       "continuation": "skills/service-salesdrone-ios/continuation.md",
-      "lastReviewedRevision": "b4a0a1b47e20452332e09ba1e4be5fdb8097e22f"
+      "lastReviewedRevision": "c115f396362ff185be877d9e94d8b5df5a9bc18a"
     }
   ]
 }
